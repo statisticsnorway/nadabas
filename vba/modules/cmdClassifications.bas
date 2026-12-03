@@ -17,7 +17,7 @@ Public Sub ViewClassifications()
 '    ************************************************************************
 '
 '
-   ViewOrManageClassifications False
+   ViewOrManageClassifications False, BaseDb
 
 End Sub
 Public Sub ViewClassifcationsExch()
@@ -30,8 +30,7 @@ Public Sub ViewClassifcationsExch()
 '    *                                                                      *
 '    ************************************************************************
 '
-     Set CurrentDB = ExchDB
-     ViewOrManageClassifications False
+     ViewOrManageClassifications False, ExchDB
      Set CurrentDB = BaseDb
 End Sub
 
@@ -45,7 +44,7 @@ Public Sub ManageClassifications()
 '    *                                                                      *
 '    ************************************************************************
 '
-   ViewOrManageClassifications True
+   ViewOrManageClassifications True, BaseDb
 End Sub
 
 Public Sub ManageClassificationsExch()
@@ -58,8 +57,7 @@ Public Sub ManageClassificationsExch()
 '    *                                                                      *
 '    ************************************************************************
 '
-   Set CurrentDB = ExchDB
-   ViewOrManageClassifications True
+   ViewOrManageClassifications True, ExchDB
    Set CurrentDB = BaseDb
 End Sub
 
@@ -67,11 +65,12 @@ End Sub
 '
 '
 
-Private Sub ViewOrManageClassifications(doManage As Boolean)
+Private Sub ViewOrManageClassifications(doManage As Boolean, ByVal Database As clsDB)
 
 '
 Dim CClass As clsClassification
 Dim first As Boolean
+    Set CurrentDB = Database
     OpenDb
     CurrentDB.LoadKeyNames
     CurrentDB.LoadClassifications     ' get classifications if any
@@ -81,6 +80,7 @@ Dim first As Boolean
     CloseDB
 
     Load frmClassification
+    frmClassification.SetImportDatabase Database
     frmClassification.Initialize doManage
     frmClassification.Show vbModal
     Select Case frmClassification.Returncode

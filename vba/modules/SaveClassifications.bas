@@ -26,7 +26,7 @@ End Sub
 '
 ' This sub is called from Manage Classification, import
 '
-Public Sub LoadClassificationsFromExport()
+Public Function LoadClassificationsFromExport(ByVal Target As clsDB) As Boolean
 Dim filename As Variant
 Dim wb As Workbook
 Dim sheet As Worksheet
@@ -34,15 +34,23 @@ Dim savesheet As Boolean
 
 Dim sname As Variant
 Dim classi   As clsClassification
-    CurrentDB.LoadClassifications
+Dim DatabaseLabel As String
 
-    filename = Application.GetOpenFilename(Title:=GetMsg("M206"))  'Open Classifications workbook
-    If filename = False Then Exit Sub
+    If Target Is Nothing Then GoTo DatabaseChanged
+    If Not (CurrentDB Is Target) Then GoTo DatabaseChanged
+    Target.LoadClassifications
+
+    DatabaseLabel = "NADABAS"
+    If Target.DbIsExch Then DatabaseLabel = "Exchange"
+    filename = Application.GetOpenFilename(Title:=GetMsg("M206") & " - " & _
+        DatabaseLabel & ": " & Target.DbDisplayName)
+    If filename = False Then Exit Function
+    If Not (CurrentDB Is Target) Then GoTo DatabaseChanged
     Set wb = WorkBooks.Open(filename)
     wb.Activate
 
     For Each sheet In wb.Worksheets
-        If TestClassFilled = False Then Exit Sub
+        If TestClassFilled = False Then Exit Function
     Next sheet
 
 
@@ -51,8 +59,10 @@ Dim classi   As clsClassification
 
     For Each sheet In wb.Worksheets
         sheet.Activate
+        If Not (CurrentDB Is Target) Then GoTo DatabaseChanged
         sname = sheet.name
-        Set classi = CurrentDB.GetClassification(CStr(sname))
+        If Not Target.DbIsExch Then Target.LoadClassifications
+        Set classi = Target.GetClassification(CStr(sname))
         savesheet = True
         If Not classi Is Nothing Then
             If MsgBox(GetMsg1("M207", CStr(sname)) & vbCrLf & GetMsg("M208"), vbYesNo) = vbNo Then
@@ -61,6 +71,7 @@ Dim classi   As clsClassification
             End If
         End If
         If savesheet Then
+            If Not (CurrentDB Is Target) Then GoTo DatabaseChanged
             If classi Is Nothing Then
                 If TestClassFilled Then
                     BuildNewClass
@@ -74,8 +85,19 @@ Dim classi   As clsClassification
     Next sheet
 
     wb.Close SaveChanges:=False
-    CurrentDB.LoadClassifications
-End Sub
+    Set wb = Nothing
+    If Not (CurrentDB Is Target) Then GoTo DatabaseChanged
+    ' New classifications are saved directly, so refresh the main database list.
+    If Not Target.DbIsExch Then Target.ClassificationsIsLoaded = False
+    Target.LoadClassifications
+    LoadClassificationsFromExport = True
+    Exit Function
+
+DatabaseChanged:
+    If Not wb Is Nothing Then wb.Close SaveChanges:=False
+    MsgBox "The active database has changed. Reopen Classifications for the intended database.", _
+        vbExclamation, "NADABAS"
+End Function
 
 '
 '
