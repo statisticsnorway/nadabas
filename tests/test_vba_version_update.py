@@ -34,9 +34,9 @@ class VbaVersionUpdateTests(unittest.TestCase):
             REPOSITORY_ROOT / "vba" / "modules" / "DbCreateTables.bas"
         ).read_text(encoding="utf-8-sig")
 
-    def test_release_source_is_version_6_02_012_without_test_override(self):
+    def test_release_source_is_version_6_02_013_without_test_override(self):
         self.assertIn(
-            'Private Const CURRENT_VERSION As String = "6.02.012"',
+            'Private Const CURRENT_VERSION As String = "6.02.013"',
             self.update_source,
         )
         self.assertIn(
@@ -126,6 +126,20 @@ class VbaVersionUpdateTests(unittest.TestCase):
         self.assertIn("InterfaceVersionUpdate.InstalledVersion", self.about_source)
         self.assertNotIn("CheckLatestVersionClick", self.about_source)
         self.assertNotIn("WithEvents releaseButton", self.about_source)
+
+    def test_about_shows_the_fixed_date_of_the_published_release(self):
+        about_date = self.update_source.split(
+            "Public Function AboutBuildDate() As String", 1
+        )[1].split("End Function", 1)[0]
+        self.assertIn(
+            'Private Const RELEASE_DATE_ISO As String = "2026-12-03"',
+            self.update_source,
+        )
+        self.assertEqual(about_date.strip(), "AboutBuildDate = RELEASE_DATE_ISO")
+        self.assertIn(
+            "Me.Label2.Caption = InterfaceVersionUpdate.AboutBuildDate",
+            self.about_source,
+        )
 
     def test_only_administrator_can_change_database_wide_setting(self):
         self.assertIn("Public CheckForUpdates As Boolean", self.settings_source)

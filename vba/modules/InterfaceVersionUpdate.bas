@@ -6,9 +6,9 @@ Option Private Module
 ' It does not change or invalidate the Ribbon and uses only late-bound
 ' Windows components, so no additional VBA reference is required.
 
-Private Const CURRENT_VERSION As String = "6.02.012"
-' Empty only in development source; packaging stamps ISO date before signing.
-Private Const RELEASE_DATE_ISO As String = ""
+Private Const CURRENT_VERSION As String = "6.02.013"
+' Update this date together with CURRENT_VERSION when preparing a release.
+Private Const RELEASE_DATE_ISO As String = "2026-12-03"
 Private Const RELEASE_API_URL As String = _
     "https://api.github.com/repos/statisticsnorway/nadabas/releases/latest"
 Private Const DOWNLOAD_URL As String = _
@@ -44,11 +44,7 @@ End Sub
 ' END MANAGED UPDATE BRIDGE
 
 Public Function AboutBuildDate() As String
-    If Len(RELEASE_DATE_ISO) = 0 Then
-        AboutBuildDate = Format$(Date, "yyyy-mm-dd") & " (development)"
-    Else
-        AboutBuildDate = RELEASE_DATE_ISO
-    End If
+    AboutBuildDate = RELEASE_DATE_ISO
 End Function
 
 Public Function InstalledVersion() As String

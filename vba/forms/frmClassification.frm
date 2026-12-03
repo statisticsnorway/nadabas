@@ -20,6 +20,11 @@ Public ClassnameToEdit As String
 Private Dimensions As Collection
 Private DescriptionDirty As Boolean
 Private CurrentClass As String
+Private ImportDatabase As clsDB
+
+Public Sub SetImportDatabase(ByVal Database As clsDB)
+    Set ImportDatabase = Database
+End Sub
 
 Public Sub Initialize(AsAdministrator As Boolean)
 '
@@ -171,8 +176,7 @@ Dim BookName As Variant
      lblWorkbooks.Visible = True
 End Sub
 Private Sub cmdImportFrom_Click()
-    LoadClassificationsFromExport
-    Initialize True
+    If LoadClassificationsFromExport(ImportDatabase) Then Initialize True
 End Sub
 
 
