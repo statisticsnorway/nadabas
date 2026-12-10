@@ -91,14 +91,17 @@ $records = foreach ($variant in @('smoke','package')) {
     if ($signedSetup) {
         $variantOptions += '/Snadabas_pilot=$q' + (Resolve-Path -LiteralPath $SignTool).Path + '$q sign /sha1 ' + $publisher + ' /s My /fd SHA256 /tr ' + $timestamp + ' /td SHA256 $f'
     } else { $variantOptions += '/DUnsignedBuild' }
-    & $Compiler @options @variantOptions (Join-Path $repo 'dotnet/packaging/framework-pilot.iss') | Out-Host
+    & $Compiler @options @variantOptions (Join-Path $repo 'dotnet/packaging/framework-pilot.iss') | Tee-Object -Variable compilerLog | Out-Host
     if ($LASTEXITCODE) { throw "Inno compilation failed ($variant)." }
+    $banner = $compilerLog | Select-String -Pattern '^Compiler engine version: Inno Setup ([0-9.]+)' | Select-Object -First 1
+    if (-not $banner) { throw 'Could not identify the Inno Setup compiler version.' }
+    $compilerVersion = $banner.Matches[0].Groups[1].Value
     $installer = Join-Path $dest $file
     if ($signedSetup) { Assert-Publisher $installer -Timestamped }
     [pscustomobject]@{ variant=$variant; file=$installer; sha256=(Get-FileHash $installer).Hash; bytes=(Get-Item $installer).Length }
 }
 [ordered]@{ packageVersion=$PackageVersion; vbaVersion='6.02.013'; workbookSha256=$digest
-    sourceCommit=$approvedRevision; compilerVersion=(Get-Item -LiteralPath $Compiler).VersionInfo.ProductVersion
+    sourceCommit=$approvedRevision; compilerVersion=$compilerVersion
     x86Sha256=(Get-FileHash -LiteralPath (Join-Path $payload 'x86.xll')).Hash
     x64Sha256=(Get-FileHash -LiteralPath (Join-Path $payload 'x64.xll')).Hash
     signed=[bool]$SignTool; smokeRoot=$smokeRoot; installers=@($records) } |
