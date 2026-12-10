@@ -2,7 +2,11 @@
 // Smoke builds must never change the user's real NADABAS language.
 const
 #ifdef SmokeTest
+  #ifdef FrameworkPilot
+  LanguageKey = 'Software\NADABAS\FrameworkPilotSmoke\Language';
+  #else
   LanguageKey = 'Software\NADABAS\InstallerSmoke\Language';
+  #endif
 #else
   LanguageKey = 'Software\VB and VBA Program Settings\NADABAS\Language';
 #endif
@@ -22,9 +26,16 @@ end;
 procedure InitializeWizard;
 var Existing: String; Index: Integer;
 begin
+  #ifndef FrameworkPilot
   InitializeRuntimePage;
+  #endif
   RequestedLanguage := ExpandConstant('{param:NADABASLANG|}');
-  LanguagePage := CreateInputOptionPage(RuntimePage.ID, 'NADABAS language',
+  #ifdef FrameworkPilot
+  LanguagePage := CreateInputOptionPage(wpWelcome,
+  #else
+  LanguagePage := CreateInputOptionPage(RuntimePage.ID,
+  #endif
+    'NADABAS language',
     'Choose the language to use in NADABAS',
     'Select your language for Excel and NADABAS update messages. You can change it later in NADABAS Settings > Language.', True, False);
   LanguagePage.Add('English');
@@ -52,8 +63,11 @@ begin
   // Silent Setup must reach PrepareToInstall, which returns an actionable error
   // for missing language/runtime prerequisites without an interactive dialog.
   if WizardSilent then begin Result := True; Exit; end;
+  Result := True;
+  #ifndef FrameworkPilot
   Result := RuntimePageCanContinue(CurPageID);
   if not Result then Exit;
+  #endif
   if CurPageID = LanguagePage.ID then
     if LanguagePage.SelectedValueIndex < 0 then begin
       MsgBox('Please select your NADABAS language to continue.', mbInformation, MB_OK);
