@@ -289,19 +289,30 @@ def _approval_for(
 
 _VBA_LITERAL = re.compile(r'"(?:[^"]|"")*"')
 _PASSWORD_FIELD = re.compile(
-    r"\b(?:\w*password(?:value|text)?|\w*passwd|pwd|passphrase)\$?(?:\s+As\s+String)?\s*:?=\s*",
+    r"\b(?:\w*passw(?:ord(?:value|text)?|d)|pwd|passphrase)\$?(?:\s+As\s+String)?\s*:?=\s*",
     re.IGNORECASE,
 )
-_CONST = re.compile(r"\bConst\s+([A-Za-z_]\w*)\$?(?:\s+As\s+String)?\s*=\s*", re.I)
+_CONST = re.compile(r"\bConst\s+([a-z_]\w*)\$?(?:\s+As\s+String)?\s*=\s*", re.I)
 _CONNECTION_PASSWORD = re.compile(r"(?:^|;)\s*(?:password|pwd)\s*=\s*[^;\s]", re.I)
 _EXCEL_CALL = re.compile(
     r"\bWorkbooks\s*\.\s*Open\b|\.\s*(SaveAs|Unprotect|Protect)\b", re.I
 )
 
 
-def _password_lines(lines: Sequence[str]) -> set[int]:
-    """Identify literal credentials in logical VBA statements without reporting their values."""
-    statements = []
+_LITERAL_TOKEN = "~literal~"
+_EXCEL_PASSWORD_SLOTS = {
+    "open": (4, 5),
+    "saveas": (2, 3),
+    "protect": (0,),
+    "unprotect": (0,),
+}
+_PROCEDURE = re.compile(
+    r"^\s*(?:(?:Public|Private|Friend|Static|End)\s+)*(?:Sub|Function|Property)\b", re.I
+)
+_ASSIGNMENT = re.compile(r"^\s*(?:Let\s+)?([a-z_]\w*)\$?\s*=\s*(.*)$", re.I)
+
+
+def _logical_statements(lines: Sequence[str]) -> Iterable[tuple[int, str]]:
     parts: list[str] = []
     first = 1
     for lineno, line in enumerate(lines, 1):
@@ -311,81 +322,94 @@ def _password_lines(lines: Sequence[str]) -> set[int]:
             parts.append(line[:-2])
             continue
         parts.append(line)
-        statements.append((first, " ".join(parts)))
+        yield first, " ".join(parts)
         parts.clear()
-    constants = set()
-    findings = set()
-    tokenized = []
-    for first, statement in statements:
-        # Placeholders let us split argument lists without treating commas, colons
-        # or identifiers inside a quoted string as VBA syntax.
-        def token(match: re.Match) -> str:
-            literal = match.group()[1:-1]
-            if _CONNECTION_PASSWORD.search(literal):
-                findings.add(first)
-            return "~literal~" if literal else "~empty~"
 
-        code = _VBA_LITERAL.sub(token, statement)
-        for declaration in _CONST.finditer(code):
-            if code[declaration.end() :].lstrip().startswith("~literal~"):
-                constants.add(declaration[1].casefold())
-        tokenized.extend((first, part) for part in re.split(r":(?![=])", code))
+
+def _tokenize_literals(statement: str) -> tuple[str, bool]:
+    # Keep separators inside a string distinct from VBA argument separators.
+    has_connection_password = False
+
+    def token(match: re.Match) -> str:
+        nonlocal has_connection_password
+        literal = match.group()[1:-1]
+        if _CONNECTION_PASSWORD.search(literal):
+            has_connection_password = True
+        return _LITERAL_TOKEN if literal else "~empty~"
+
+    code = _VBA_LITERAL.sub(token, statement)
+    return code, has_connection_password
+
+
+def _fixed_value(expression: str, names: set[str]) -> bool:
+    value = expression.lstrip(" (\t")
+    name = re.match(r"[A-Za-z_]\w*", value)
+    return value.startswith(_LITERAL_TOKEN) or bool(
+        name and name[0].casefold() in names
+    )
+
+
+def _excel_arguments(args: str) -> Iterable[str]:
+    args = args.lstrip().removeprefix("(")
+    depth = 0
+    start = 0
+    for idx, char in enumerate(args + ","):
+        if char == "(":
+            depth += 1
+        elif char == ")":
+            if depth == 0:
+                yield args[start:idx]
+                return
+            depth -= 1
+        elif char == "," and depth == 0:
+            yield args[start:idx]
+            start = idx + 1
+
+
+def _uses_fixed_password(code: str, names: set[str]) -> bool:
+    if any(
+        _fixed_value(code[m.end() :], names) for m in _PASSWORD_FIELD.finditer(code)
+    ):
+        return True
+    for call in _EXCEL_CALL.finditer(code):
+        slots = _EXCEL_PASSWORD_SLOTS[(call[1] or "open").casefold()]
+        for pos, arg in enumerate(_excel_arguments(code[call.end() :])):
+            if pos > slots[-1]:
+                break
+            if pos in slots and _fixed_value(arg, names):
+                return True
+    return False
+
+
+def _password_lines(lines: Sequence[str]) -> set[int]:
+    """Identify literal credentials in VBA without including their values."""
+    constants: set[str] = set()
+    findings: set[int] = set()
+    statements: list[tuple[int, str]] = []
+    for first, statement in _logical_statements(lines):
+        code, has_connection_password = _tokenize_literals(statement)
+        if has_connection_password:
+            findings.add(first)
+        constants.update(
+            m[1].casefold()
+            for m in _CONST.finditer(code)
+            if code[m.end() :].lstrip().startswith(_LITERAL_TOKEN)
+        )
+        statements.extend((first, part) for part in re.split(r":(?!=)", code))
 
     aliases: set[str] = set()
-
-    def fixed(expression: str) -> bool:
-        value = expression.lstrip(" (\t")
-        name = re.match(r"[A-Za-z_]\w*", value)
-        return value.startswith("~literal~") or bool(
-            name and (name[0].casefold() in constants or name[0].casefold() in aliases)
-        )
-
-    for first, code in tokenized:
-        if re.match(
-            r"^\s*(?:(?:Public|Private|Friend|Static|End)\s+)*(?:Sub|Function|Property)\b",
-            code,
-            re.I,
-        ):
+    for first, code in statements:
+        if _PROCEDURE.match(code):
             aliases.clear()
-        assignment = re.match(
-            r"^\s*(?:Let\s+)?([A-Za-z_]\w*)\$?\s*=\s*(.*)$", code, re.I
-        )
+        assignment = _ASSIGNMENT.match(code)
         if assignment:
             key = assignment[1].casefold()
-            if fixed(assignment[2]):
+            if _fixed_value(assignment[2], constants | aliases):
                 aliases.add(key)
             else:
                 aliases.discard(key)
-        if any(fixed(code[m.end() :]) for m in _PASSWORD_FIELD.finditer(code)):
+        if _uses_fixed_password(code, constants | aliases):
             findings.add(first)
-        for call in _EXCEL_CALL.finditer(code):
-            method = (call[1] or "open").casefold()
-            slots = {
-                "open": (4, 5),
-                "saveas": (2, 3),
-                "protect": (0,),
-                "unprotect": (0,),
-            }[method]
-            args = code[call.end() :].lstrip()
-            if args.startswith("("):
-                args = args[1:]
-            depth = 0
-            start = 0
-            position = 0
-            for idx, char in enumerate(args + ","):
-                if depth == 0 and (
-                    char in ",)" or (char == ":" and args[idx : idx + 2] != ":=")
-                ):
-                    if position in slots and fixed(args[start:idx]):
-                        findings.add(first)
-                    if char != "," or position >= slots[-1]:
-                        break
-                    start = idx + 1
-                    position += 1
-                elif char == "(":
-                    depth += 1
-                elif char == ")":
-                    depth -= 1
     return findings
 
 
