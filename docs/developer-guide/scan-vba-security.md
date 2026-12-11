@@ -34,7 +34,7 @@ python tools/scan_vba_security.py vba --format json > scan-vba-security.json
 
 ## Severity model
 
-- `error`: command execution, process termination, downloads, or deletion
+- `error`: hardcoded passwords, command execution, process termination, downloads, or deletion
 - `warning`: shell opening, WMI/process creation, file writes/copies,
   automation hooks, synthetic keys, or network/file-system automation objects
 - `info`: native API declarations, environment reads, WMI queries, or directory
@@ -45,6 +45,17 @@ ordinary string contents for rules that look for VBA identifiers, which avoids
 matches caused by comments and UserForm captions. Rules that must inspect
 object names or commands inside strings, such as `CreateObject` and command
 interpreters, still inspect them deliberately.
+
+## Passwords in VBA
+
+The `hardcoded-password` rule rejects nonempty literals in password assignments,
+named Excel password arguments, common positional arguments to Open, SaveAs,
+Protect and Unprotect, and literal Password/PWD connection-string values. It
+handles VBA line continuations and string constants declared in the same
+component. Diagnostics redact literal values. Empty values and passwords
+provided by users are valid. The existing CI scan and the local pre-commit
+hook run this check on exported VBA. Review computed values and inspect the
+actual XLAM when preparing a release.
 
 ## Document a reviewed exception
 

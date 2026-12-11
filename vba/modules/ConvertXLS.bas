@@ -26,6 +26,7 @@ Dim sFullName As String
 Dim sBackupName As String
 Dim sNewName As String
 
+Dim converted As Workbook
 Dim ReadOnly As Boolean
 '
     OpenDb
@@ -35,7 +36,7 @@ Dim ReadOnly As Boolean
     ufConvertXLS.CommandButton2.Visible = False
     ufConvertXLS.Show vbModeless
     FileConversionInProgress = True
-    Application.Visible = False
+    ' Keep Excel visible for its native file-password prompt.
 
     For Each WBinfo In CurrentDB.WorkBooks
         ufConvertXLS.AddText GetMsg1("M186", WBinfo.path & "\" & WBinfo.WorkbookName)
@@ -81,36 +82,31 @@ Dim ReadOnly As Boolean
         Name fullname As backupname
         ufConvertXLS.AddText GetMsg1("M192", sBackupName)                          'File renamed to
         On Error GoTo OpenError
-        If ReadOnly Then
-           WorkBooks.Open filename:=backupname, ReadOnly:=True, Password:="Gonsalves", UpdateLinks:=False
-       Else
-          WorkBooks.Open filename:=backupname, Password:="Gonsalves", UpdateLinks:=False
-       End If
-       If Usersettings.PasswordOnWB Then
-             ActiveWorkbook.Password = "Gonsalves"
-       Else
-             ActiveWorkbook.Password = ""
-       End If
-       DoEvents
-       On Error GoTo closeerror
-       ActiveWorkbook.SaveAs filename:=NewName, FileFormat:=50, _
-       ReadOnlyRecommended:=False, CreateBackup:=False
-       ufConvertXLS.AddText GetMsg1("M193", sNewName) '"Saved as
-       ActiveWorkbook.Close
+        Set converted = WorkBooks.Open(filename:=backupname, ReadOnly:=ReadOnly, UpdateLinks:=False)
+        If Not EnsureWorkbookPasswordForConversion(converted) Then GoTo RestoreOriginal
+        On Error GoTo SaveError
+        converted.SaveAs filename:=NewName, FileFormat:=50, ReadOnlyRecommended:=False, CreateBackup:=False
+        ufConvertXLS.AddText GetMsg1("M193", sNewName)
+        converted.Close SaveChanges:=False
+        Set converted = Nothing
+        GoTo nameerr
 
-       GoTo nameerr
-closeerror:
-       ufConvertXLS.AddText GetMsg("M194") 'Unable to create .xlsb
-       GoTo rename
-
+SaveError:
+        ufConvertXLS.AddText GetMsg("M194")
+        Resume RestoreOriginal
 OpenError:
-       ufConvertXLS.AddText GetMsg("M195")  'Open failed
-       Name backupname As fullname
-rename:
-       ufConvertXLS.AddText GetMsg("M196")   'Renamed to original name
-       GoTo nameerr
+        ufConvertXLS.AddText GetMsg("M195")
+        Resume RestoreOriginal
+RestoreOriginal:
+        On Error GoTo nameerr1
+        If Not converted Is Nothing Then converted.Close SaveChanges:=False
+        Set converted = Nothing
+        Name backupname As fullname
+        ufConvertXLS.AddText GetMsg("M196")
+        GoTo nameerr
 nameerr1:
-       ufConvertXLS.AddText GetMsg("M197")   'Rename Failed
+        ufConvertXLS.AddText GetMsg("M197")
+        Resume nameerr
 nameerr:
       If FileConversionInProgress = False Then
        ufConvertXLS.AddText GetMsg("M198")   'Conversion cancelled"
@@ -125,3 +121,12 @@ nameerr:
     Application.Visible = True
     FileConversionInProgress = False
  End Sub
+
+Private Function EnsureWorkbookPasswordForConversion(wb As Workbook) As Boolean
+    Dim chosen As String
+    If Usersettings.PasswordOnWB And Not wb.HasPassword Then
+        If Not ChooseWorkbookPassword(GetMsg("FilePassConvert"), chosen) Then Exit Function
+        wb.Password = chosen
+    End If
+    EnsureWorkbookPasswordForConversion = True
+End Function

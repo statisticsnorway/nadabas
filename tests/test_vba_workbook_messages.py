@@ -63,6 +63,30 @@ class VbaWorkbookMessageTests(unittest.TestCase):
             replace.index('MsgBox GetMsg("M216")'),
         )
 
+    def test_excel_save_event_preserves_the_users_file_password(self):
+        events = read_vba("vba", "classes", "AppEvents.cls")
+        before_save = procedure(
+            events, "Private Sub App_WorkbookBeforeSave(", "End Sub"
+        )
+        self.assertNotIn(".password =", before_save.casefold())
+
+    def test_satellite_password_can_be_cancelled_before_transfer_or_copy(self):
+        exchange = read_vba("vba", "modules", "cmdSatteliteSystem.bas")
+        for start, first_write in (
+            ("Private Sub DoExportWorkbook(", "WBinfo.FreeOrReserveinDB"),
+            ("Public Sub CopyWorkbooksToSatellite()", "WBinfo.SaveInDB"),
+        ):
+            with self.subTest(start=start):
+                method = procedure(exchange, start, "End Sub")
+                prompt = next(
+                    line
+                    for line in method.splitlines()
+                    if "ChooseWorkbookPassword" in line
+                )
+                self.assertIn("Then Exit Sub", prompt)
+                self.assertLess(method.index(prompt), method.index(first_write))
+                self.assertIn("Password:=chosen", method)
+
     def test_new_messages_have_all_supported_translations(self):
         messages = {
             row["key"]: row for row in self.resources if row["sheet"] == "Messages"
@@ -80,6 +104,16 @@ class VbaWorkbookMessageTests(unittest.TestCase):
                 "ManagedUpdateUnavailable",
                 "DimensionLengthInvalid",
                 "ExchangePreferenceError",
+                "FilePassFor",
+                "FilePassSatellite",
+                "FilePassCopies",
+                "FilePassGroup",
+                "FilePassRemove",
+                "FilePassConvert",
+                "FilePassLength",
+                "FilePassMismatch",
+                "FilePassStopped",
+                "FilePassBatch",
             },
         )
         self.assertIn("moved or renamed", messages["M117B"]["english"])

@@ -95,8 +95,6 @@ Dim v As Variant
 End Sub
 
 Private Sub cmdDelete_Click()
-Dim fullname As String
-Dim WBName As String
 Dim MWB As clsWorkBookInfo
 Dim n As Long
 Dim wbn As String
@@ -108,16 +106,12 @@ Dim wbn As String
     Set MWB = CurrentDB.WorkBooks(wbn)
 
 
-    fullname = GetFullWorkbookName(MWB.path & "\" & MWB.WorkbookName)
     If MsgBox(GetMsg1("M091A", MWB.WorkbookName) & vbCrLf & GetMsg("M091B"), vbYesNo) = vbYes Then   'Confirm to delete %1 from DB  %2File will not be deleted
 
        RemoveWorkbook MWB
 
     End If
 
-    If Usersettings.PasswordOnWB Then
-       UnprotectWb fullname
-    End If
 
     TabStrip1_Click (TabStrip1.TabIndex)
 End Sub
@@ -310,9 +304,8 @@ Dim ReplacementCompleted As Boolean
       Exit Sub
    End If
 '
-   OpenForTest NewFileName
-
-   Set awb = GetAwb
+   Set awb = OpenForTest(NewFileName)
+   If awb Is Nothing Then Exit Sub
 
    If Not testLinksRange(awb) Then
       MsgBox GetMsg("M098") & vbCrLf & GetMsg("M095B"), vbOKOnly  'New file not a NADABAS-workbook/Operation cancelled
@@ -327,22 +320,17 @@ Dim ReplacementCompleted As Boolean
 '
 ' ready to replace file with new file
 '
+  If Not EnsureWorkbookPassword(awb) Then GoTo CloseTestBook
   ReplaceFile MWB.WorkbookName, NewName, newpath
   MWB.WorkbookName = NewName
   MWB.path = newpath
   TabStrip1_Click (TabStrip1.value)
   CurrentDB.LoadWorkbookInfo
-  If Usersettings.PasswordOnWB Then
-       awb.Password = "Gonsalves"
-       awb.Save
-  End If
+
   ReplacementCompleted = True
 
 CloseTestBook:
-    If Usersettings.PasswordOnWB Then
-       awb.Password = "Gonsalves"
-       awb.Save
-    End If
+
     awb.Close            ' close the new workbook
     If ReplacementCompleted Then
        MsgBox GetMsg("M216"), vbInformation, "Nadabas"
@@ -352,13 +340,20 @@ End Sub
 
 Private Function OpenForTest(fullname As String) As Workbook
 Dim SaveNotest As Boolean
+    Dim wasUpdating As Boolean
+    wasUpdating = Application.ScreenUpdating
     Application.ScreenUpdating = False
     SaveNotest = Usersettings.NoTestAtOpen
     Usersettings.NoTestAtOpen = True
-    Set OpenForTest = WorkBooks.Open(filename:=fullname, Password:="Gonsalves")
+    On Error GoTo OpenFailed
+    Set OpenForTest = WorkBooks.Open(filename:=fullname)
+RestoreSettings:
     Usersettings.NoTestAtOpen = SaveNotest
- '    ActiveWindow.Visible = False
-     Application.ScreenUpdating = True
+    Application.ScreenUpdating = wasUpdating
+    Exit Function
+OpenFailed:
+    MsgBox Err.Description, vbExclamation, "NADABAS"
+    Resume RestoreSettings
 
 End Function
 

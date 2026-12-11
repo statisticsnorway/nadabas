@@ -287,6 +287,108 @@ def _approval_for(
     return None
 
 
+_VBA_LITERAL = re.compile(r'"(?:[^"]|"")*"')
+_PASSWORD_FIELD = re.compile(
+    r"\b(?:\w*password(?:value|text)?|\w*passwd|pwd|passphrase)\$?(?:\s+As\s+String)?\s*:?=\s*",
+    re.IGNORECASE,
+)
+_CONST = re.compile(r"\bConst\s+([A-Za-z_]\w*)\$?(?:\s+As\s+String)?\s*=\s*", re.I)
+_CONNECTION_PASSWORD = re.compile(r"(?:^|;)\s*(?:password|pwd)\s*=\s*[^;\s]", re.I)
+_EXCEL_CALL = re.compile(
+    r"\bWorkbooks\s*\.\s*Open\b|\.\s*(SaveAs|Unprotect|Protect)\b", re.I
+)
+
+
+def _password_lines(lines: Sequence[str]) -> set[int]:
+    """Identify literal credentials in logical VBA statements without reporting their values."""
+    statements = []
+    parts: list[str] = []
+    first = 1
+    for lineno, line in enumerate(lines, 1):
+        if not parts:
+            first = lineno
+        if line.endswith(" _"):
+            parts.append(line[:-2])
+            continue
+        parts.append(line)
+        statements.append((first, " ".join(parts)))
+        parts.clear()
+    constants = set()
+    findings = set()
+    tokenized = []
+    for first, statement in statements:
+        # Placeholders let us split argument lists without treating commas, colons
+        # or identifiers inside a quoted string as VBA syntax.
+        def token(match: re.Match) -> str:
+            literal = match.group()[1:-1]
+            if _CONNECTION_PASSWORD.search(literal):
+                findings.add(first)
+            return "~literal~" if literal else "~empty~"
+
+        code = _VBA_LITERAL.sub(token, statement)
+        for declaration in _CONST.finditer(code):
+            if code[declaration.end() :].lstrip().startswith("~literal~"):
+                constants.add(declaration[1].casefold())
+        tokenized.extend((first, part) for part in re.split(r":(?![=])", code))
+
+    aliases: set[str] = set()
+
+    def fixed(expression: str) -> bool:
+        value = expression.lstrip(" (\t")
+        name = re.match(r"[A-Za-z_]\w*", value)
+        return value.startswith("~literal~") or bool(
+            name and (name[0].casefold() in constants or name[0].casefold() in aliases)
+        )
+
+    for first, code in tokenized:
+        if re.match(
+            r"^\s*(?:(?:Public|Private|Friend|Static|End)\s+)*(?:Sub|Function|Property)\b",
+            code,
+            re.I,
+        ):
+            aliases.clear()
+        assignment = re.match(
+            r"^\s*(?:Let\s+)?([A-Za-z_]\w*)\$?\s*=\s*(.*)$", code, re.I
+        )
+        if assignment:
+            key = assignment[1].casefold()
+            if fixed(assignment[2]):
+                aliases.add(key)
+            else:
+                aliases.discard(key)
+        if any(fixed(code[m.end() :]) for m in _PASSWORD_FIELD.finditer(code)):
+            findings.add(first)
+        for call in _EXCEL_CALL.finditer(code):
+            method = (call[1] or "open").casefold()
+            slots = {
+                "open": (4, 5),
+                "saveas": (2, 3),
+                "protect": (0,),
+                "unprotect": (0,),
+            }[method]
+            args = code[call.end() :].lstrip()
+            if args.startswith("("):
+                args = args[1:]
+            depth = 0
+            start = 0
+            position = 0
+            for idx, char in enumerate(args + ","):
+                if depth == 0 and (
+                    char in ",)" or (char == ":" and args[idx : idx + 2] != ":=")
+                ):
+                    if position in slots and fixed(args[start:idx]):
+                        findings.add(first)
+                    if char != "," or position >= slots[-1]:
+                        break
+                    start = idx + 1
+                    position += 1
+                elif char == "(":
+                    depth += 1
+                elif char == ")":
+                    depth -= 1
+    return findings
+
+
 def scan_text(
     path: str | Path,
     text: str,
@@ -301,7 +403,17 @@ def scan_text(
     code_lines = [strip_vba_comment(line) for line in original_lines]
     masked_lines = [mask_vba_strings(line) for line in code_lines]
     context = _source_context(code_lines)
-    findings: list[Finding] = []
+    findings = [
+        Finding(
+            display_path,
+            line,
+            "hardcoded-password",
+            "error",
+            "A password is embedded in VBA source.",
+            "[redacted]",
+        )
+        for line in sorted(_password_lines(code_lines))
+    ]
 
     for line_number, (code, masked_code) in enumerate(
         zip(code_lines, masked_lines), start=1
@@ -322,7 +434,7 @@ def scan_text(
                     rule_id=rule.rule_id,
                     severity=rule.severity,
                     message=rule.message,
-                    code=code.strip(),
+                    code=_VBA_LITERAL.sub('"[redacted]"', code.strip()),
                     approved=approval is not None,
                     approval_reason=approval.reason if approval else None,
                 )

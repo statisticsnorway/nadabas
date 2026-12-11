@@ -168,7 +168,7 @@ Private Sub DoExportWorkbook(WBtoOpen As clsWorkBookInfo)
 Dim awb As Workbook
 Dim WBD As clsWBData
 Dim tid As Date
-Dim SatFileName As String
+Dim SatFileName As String, chosen As String
 Dim SatPath As String
 Dim WBinfo As clsWorkBookInfo
 Dim namesheet As Worksheet
@@ -185,6 +185,7 @@ Dim sync As Boolean
     End If
     sync = dlgTransferExport.cbSyncronize.value
     Unload dlgTransferExport
+    If Not ChooseWorkbookPassword(GetMsg("FilePassSatellite"), chosen) Then Exit Sub
 
 
      If sync Then
@@ -237,7 +238,7 @@ Dim sync As Boolean
 
     SatFileName = SatPath & "\" & awb.name
     Application.DisplayAlerts = False    ' no reason to get overwrite message
-    awb.SaveAs filename:=SatFileName, Password:="Gonsalves"
+    awb.SaveAs filename:=SatFileName, Password:=chosen
     Application.DisplayAlerts = True
     Set CurrentDB = BaseDb
 
@@ -300,9 +301,9 @@ Dim SaveasName As String
 
     If Importfile = "" Then Exit Sub
     FileConversionInProgress = True       ' to skip test at open
-    Set awb = WorkBooks.Open(filename:=Importfile, UpdateLinks:=False)
-
-   FileConversionInProgress = False
+    Set awb = OpenExchangeWorkbook(Importfile)
+    FileConversionInProgress = False
+    If awb Is Nothing Then Exit Sub
  '
  ' check that the workbook has been exported
  '
@@ -436,12 +437,12 @@ Dim sync As Boolean
         If WBinfo.DontCopy = False Then
              Set CurrentDB = SatelliteDB
              WBName = GetFullWorkbookName(WBinfo.path & "\" & WBinfo.WorkbookName)
-             Set awb = WorkBooks.Open(filename:=WBName, Password:="Gonsalves", UpdateLinks:=False)
-              If Usersettings.PasswordOnWB Then
-                 awb.Password = "Gonsalves"
-             Else
-                 awb.Password = ""
+             Set awb = OpenExchangeWorkbook(WBName)
+             If awb Is Nothing Then
+                 Set CurrentDB = BaseDb
+                 Exit For
              End If
+
 ' check that workbook is original exported
             original = True
             Set namesheet = Nothing
@@ -501,7 +502,7 @@ Dim TargetWBInfo As clsWorkBookInfo
 Dim awb As Workbook
 Dim WBD As clsWBData
 Dim WBName As String
-Dim SatFileName As String
+Dim SatFileName As String, chosen As String
 Dim SatPath As String
 Dim CopiedWorkbooks As String
 
@@ -528,6 +529,8 @@ Dim CopiedWorkbooks As String
     If frmSelectWorkbooksToCopy.Returncode = False Then Exit Sub
     Set WBs = frmSelectWorkbooksToCopy.WBsToOpen
     Unload frmSelectWorkbooksToCopy
+    If WBs.count = 0 Then Exit Sub
+    If Not ChooseWorkbookPassword(GetMsg("FilePassCopies"), chosen) Then Exit Sub
 '
 '  copy workbooks to sattelite system
 '  if a workbook exists as transfreed in the sattelite system, then it is not copied
@@ -551,7 +554,8 @@ Dim CopiedWorkbooks As String
 '  now get the fileinfo from BASEDB
             Set CurrentDB = BaseDb
             WBName = GetFullWorkbookName(WBinfo.path & "\" & WBinfo.WorkbookName)
-            Set awb = WorkBooks.Open(filename:=WBName, Password:="Gonsalves", UpdateLinks:=False)
+            Set awb = OpenExchangeWorkbook(WBName)
+            If awb Is Nothing Then Exit For
 
             Set WBD = GetWbData(awb.fullname)   ' also mark in the WBD
             WBD.Registered = False               ' this is no longer registered in basedatabase
@@ -575,7 +579,7 @@ Dim CopiedWorkbooks As String
 
             SatFileName = SatPath & "\" & awb.name
             Application.DisplayAlerts = False    ' no reason to get overwrite message
-            awb.SaveAs filename:=SatFileName, Password:="Gonsalves"
+            awb.SaveAs filename:=SatFileName, Password:=chosen
             Application.DisplayAlerts = True
             awb.Close
             Set CurrentDB = BaseDb
@@ -591,6 +595,14 @@ Dim CopiedWorkbooks As String
     MsgBox "Workbooks has been copied " & CopiedWorkbooks, vbOKOnly
 
 End Sub
+
+Private Function OpenExchangeWorkbook(ByVal filename As String) As Workbook
+    On Error GoTo OpenFailed
+    Set OpenExchangeWorkbook = Workbooks.Open(filename:=filename, UpdateLinks:=False)
+    Exit Function
+OpenFailed:
+    MsgBox GetMsg1("M118", vbCrLf & filename & vbCrLf & Err.Description), vbExclamation, "NADABAS"
+End Function
 
 Private Function FileOpenDialog(sTitle As String, _
   sDesc As String, _

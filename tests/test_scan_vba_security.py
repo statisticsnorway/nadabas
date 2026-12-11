@@ -153,6 +153,49 @@ objServices.Create("dropbox.exe"), Null, Null, processId
         self.assertIn("does not exist", stderr.getvalue())
 
 
+class PasswordRuleTests(unittest.TestCase):
+    def test_embedded_passwords_fail_without_disclosing_their_value(self):
+        cases = (
+            'book.Password = "fixture-value"',
+            'Workbooks.Open filename:=path, _\n     Password:="fixture-value"',
+            'book.SaveAs target, 51, "fixture-value"',
+            'Workbooks.Open(path, 0, False, , "fixture-value")',
+            'book.SaveAs target, 51, , "fixture-value"',
+            'sheet.Protect "fixture-value"',
+            'Const code As String = "fixture-value"\nbook.Password = code',
+            'value = "fixture-value"\nbook.Password = value',
+            'value = "fixture-value": book.SaveAs target, 51, value',
+            'Private Const dbPassword As String = "fixture-value"',
+            'conn = "Provider=example;PWD=fixture-value;"',
+            'book.Password = "fixture-value": Kill tempFile',
+        )
+        for code in cases:
+            with self.subTest(code=code):
+                findings = scan_text("vba/example.bas", code)
+                self.assertTrue(_fails(findings, "error"))
+                self.assertIn("hardcoded-password", [f.rule_id for f in findings])
+                self.assertNotIn("fixture-value", repr(findings))
+        self.assertEqual(scan_text("test.bas", cases[1])[0].line, 1)
+
+    def test_user_input_and_non_credentials_are_allowed(self):
+        for code in (
+            "book.Password = chosen",
+            'value = "display text"\nvalue = userEntry\nbook.Password = value',
+            'Sub A()\nvalue = "display text"\nEnd Sub\nSub B()\nbook.Password = value\nEnd Sub',
+            'book.Password = ""',
+            "file.SaveAs name, FileFormat:=51, Password:=chosen",
+            "Workbooks.Open Filename:=path, UpdateLinks:=0",
+            'conn = "Password=" & userEntry',
+            'lbl.Caption = "New password"',
+            '\' Password:="example"',
+            'MsgBox "Workbook.Password = ""example"""',
+            'form.PasswordChar = "*"',
+            "ws.Protect Contents:=True",
+        ):
+            with self.subTest(code=code):
+                self.assertFalse(_fails(scan_text("example.frm", code), "error"))
+
+
 class ApprovalFileTests(unittest.TestCase):
     def test_repository_approvals_cover_all_reviewed_errors(self):
         approvals = load_approvals(Path("tools/vba-security-approvals.json"))

@@ -17,13 +17,15 @@ Attribute VB_Exposed = False
 Option Explicit
 
 Dim MWB As clsWorkBookInfo
+Private workbookToRegister As Workbook
 Public cancel As Boolean
 Public GroupNameChanged As Boolean
-Public Sub Initialize(Mode As Integer, inMWB As clsWorkBookInfo)
+Public Sub Initialize(Mode As Integer, inMWB As clsWorkBookInfo, Optional ByVal source As Workbook)
 Dim v As Variant
 
 
     Set MWB = inMWB
+    Set workbookToRegister = source
 
     cbGroupname.Clear
     For Each v In CurrentDB.GroupNames
@@ -77,6 +79,9 @@ Dim gname As String
        GroupNameChanged = True
     End If
 
+    If Not workbookToRegister Is Nothing Then
+        If Not EnsureWorkbookPassword(workbookToRegister) Then Exit Sub
+    End If
     MWB.Title = Me.txtTitle.Text
     MWB.GroupName = gname
     MWB.SaveInDB

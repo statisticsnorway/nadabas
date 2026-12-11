@@ -2,56 +2,63 @@ Attribute VB_Name = "cmdSetRemovePassword"
 Option Explicit
 Option Private Module
 
+Public Function ChooseWorkbookPassword(ByVal purpose As String, ByRef chosen As String) As Boolean
+    Dim dialog As New frmWorkbookPassword
+    ChooseWorkbookPassword = dialog.Choose(purpose, chosen)
+    Unload dialog
+End Function
+
+Public Function EnsureWorkbookPassword(ByVal wb As Workbook) As Boolean
+    Dim chosen As String
+    If Usersettings.PasswordOnWB And Not wb.HasPassword Then
+        If wb.ReadOnly Then Exit Function
+        If Not ChooseWorkbookPassword(GetMsg1("FilePassFor", wb.Name), chosen) Then Exit Function
+        wb.Password = chosen
+        wb.Save
+        If Not wb.Saved Or Not wb.HasPassword Then Exit Function
+    End If
+    EnsureWorkbookPassword = True
+End Function
+
 Public Sub SetPasswordOnAllWorkbooks()
-' *******************
-' called from Ribbon
-' *******************
-'
-'  option password has been set
-'  this procedure opens and then save each registred workbook to actually set the password
-'
-'   if no password, passwords are removed
-'
-Dim SaveNotest As Boolean
-Dim wb As clsWorkBookInfo
-Dim filefullname As String
-Dim CurrentWB As Workbook
+    Dim chosen As String, fileName As String, completed As Long
+    Dim previousNoTest As Boolean, changing As Workbook, opened As Workbook
+    Dim info As clsWorkBookInfo, failure As String
+    If Not isAdministrator Then Exit Sub
+    If MsgBox(GetMsg("M143A") & vbCrLf & GetMsg("M143B"), vbYesNo) <> vbYes Then Exit Sub
+    If Usersettings.PasswordOnWB Then
+        If Not ChooseWorkbookPassword(GetMsg("FilePassGroup"), chosen) Then Exit Sub
+    Else
+        If MsgBox(GetMsg("FilePassRemove"), vbYesNo + vbDefaultButton2, "NADABAS") <> vbYes Then Exit Sub
+    End If
 
-   If MsgBox(GetMsg("M143A") & vbCrLf & GetMsg("M143B"), vbYesNo) = vbNo Then  'Are you sure? / Use only if you changed password setting in options
-      Exit Sub
-   End If
-
-    SaveNotest = Usersettings.NoTestAtOpen
+    previousNoTest = Usersettings.NoTestAtOpen
+    On Error GoTo Failed
     Usersettings.NoTestAtOpen = True
-    OpenDb
     CurrentDB.LoadWorkbookInfo
-    SplashPWOnWorkBooks.Show vbModeless
-    For Each wb In CurrentDB.WorkBooks
-         filefullname = GetFullWorkbookName(AppendBasePath(wb.path) & "\" & wb.WorkbookName)
-         If filefullname <> "" Then
-            If Not MultipleFiles Then
-              SplashPWOnWorkBooks.Label1 = filefullname
-              DoEvents
-              Application.ScreenUpdating = False
-              WorkBooks.Open filename:=filefullname, Password:="Gonsalves", UpdateLinks:=0
-              Set CurrentWB = Application.ActiveWorkbook
-              If Usersettings.PasswordOnWB Then
-                  CurrentWB.Password = "Gonsalves"
-              Else
-                  CurrentWB.Password = ""
-              End If
-              CurrentWB.Save
-              CurrentWB.Close
-              Application.ScreenUpdating = True
-            Else
-              MsgBox GetMsg("M144A") & vbCrLf & filefullname & vbCrLf & GetMsg("M144B"), vbCritical 'File name is not unique/Password not changed
-            End If
-          End If
-    Next wb
-    SplashPWOnWorkBooks.Hide
-    CloseDB
-    Usersettings.NoTestAtOpen = SaveNotest
-    MsgBox GetMsg("M145"), vbOKOnly   'Processing completed
+    For Each info In CurrentDB.WorkBooks
+        fileName = GetFullWorkbookName(AppendBasePath(info.path) & "\" & info.WorkbookName)
+        If fileName = "" Or MultipleFiles Then Err.Raise vbObjectError + 680, , "Cannot identify a unique file for " & info.WorkbookName
+        For Each opened In Application.Workbooks
+            If StrComp(opened.FullName, fileName, vbTextCompare) = 0 Then Err.Raise vbObjectError + 681, , "Close the workbook before changing its password."
+        Next opened
+        Set changing = Workbooks.Open(Filename:=fileName, UpdateLinks:=0)
+        If changing.ReadOnly Then Err.Raise vbObjectError + 682, , "The workbook is read-only."
+        changing.Password = chosen
+        changing.Save
+        If Not changing.Saved Or (changing.HasPassword <> (Len(chosen) > 0)) Then Err.Raise vbObjectError + 683, , "Excel did not save the password change."
+        completed = completed + 1
+        changing.Close SaveChanges:=False
+        Set changing = Nothing
+    Next info
+    Usersettings.NoTestAtOpen = previousNoTest
+    MsgBox GetMsg("M145"), vbInformation, "NADABAS"
+    Exit Sub
 
-
+Failed:
+    failure = Err.Description
+    Usersettings.NoTestAtOpen = previousNoTest
+    On Error Resume Next
+    If Not changing Is Nothing Then changing.Close SaveChanges:=False
+    MsgBox GetMsg1("FilePassStopped", CStr(completed)) & vbCrLf & fileName & vbCrLf & failure, vbExclamation, "NADABAS"
 End Sub

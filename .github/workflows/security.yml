@@ -25,6 +25,9 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Test VBA security rules
+        run: python -m unittest discover -s tests -p test_scan_vba_security.py
+
       - name: Run VBA security scanner
         run: |
           python tools/scan_vba_security.py vba \

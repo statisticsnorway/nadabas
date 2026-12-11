@@ -206,9 +206,6 @@ Dim DBLinksRange As Range
     On Error Resume Next
     If FileConversionInProgress Then Exit Sub
     NameBeforeSave = wb.fullname
-    If SaveAsUI Then
-       wb.Password = ""
-    End If
     If NadabasIsSleeping Then Exit Sub
 
     If testDBLinksRange(wb) Then

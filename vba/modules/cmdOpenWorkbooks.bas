@@ -50,17 +50,20 @@ Public Function DoOpenWorkbook(WBtoOpen As clsWorkBookInfo, xULinks As Variant) 
 ' returns -1 if already open
 '         0 if OK
 '         1 if workbook is open as readonly
-'         2 if workbook is not found
+'         2 if workbook cannot be opened
+'         3 if a silent batch cannot open the workbook without user input
 '
 '  LastOpenWorkBook is set to the WorkbookObject or Nothing
 
 Dim ftop As Variant
 Dim filter As String
+Dim silentBatch As Boolean
 Dim wbdata As New clsWBData
 '
 '
 '
 
+   silentBatch = BatchRunInProgress And BatchRunData.ConsolidationSilent
    On Error GoTo nofile:
 
     LastOpenFullName = GetFullWorkbookName(WBtoOpen.path & "\" & WBtoOpen.WorkbookName)
@@ -109,14 +112,14 @@ Dim wbdata As New clsWBData
        wbdata.GetDataFromWbInfo WBtoOpen
        wbdata.Protected = True
        If WBtoOpen.Status = "Transferred" Then
-          Set LastOpenWorkbook = WorkBooks.Open(filename:=LastOpenFullName, Password:="Gonsalves", UpdateLinks:=False)
+          Set LastOpenWorkbook = OpenRegisteredFile(LastOpenFullName, False, False, silentBatch)
           wbdata.Protected = False
           DoOpenWorkbook = 1
           If LastOpenWorkbook.ReadOnly Then
               DoOpenWorkbook = 1
            End If
         Else
-           Set LastOpenWorkbook = WorkBooks.Open(filename:=LastOpenFullName, ReadOnly:=True, Password:="Gonsalves", UpdateLinks:=False)
+           Set LastOpenWorkbook = OpenRegisteredFile(LastOpenFullName, False, True, silentBatch)
            wbdata.Protected = True
            DoOpenWorkbook = 1
         End If
@@ -131,23 +134,25 @@ Dim wbdata As New clsWBData
                ProtectMessage WBtoOpen, wbdata                 ' inform user
            End If
            wbdata.ReadOnly = True
-           Set LastOpenWorkbook = WorkBooks.Open(filename:=LastOpenFullName, ReadOnly:=True, Password:="Gonsalves", UpdateLinks:=False)
+           Set LastOpenWorkbook = OpenRegisteredFile(LastOpenFullName, False, True, silentBatch)
            DoOpenWorkbook = 1
         Else
-           Set LastOpenWorkbook = WorkBooks.Open(filename:=LastOpenFullName, Password:="Gonsalves", UpdateLinks:=xULinks)
+           Set LastOpenWorkbook = OpenRegisteredFile(LastOpenFullName, xULinks, False, silentBatch)
            DoOpenWorkbook = 0
            If LastOpenWorkbook.ReadOnly Then
               DoOpenWorkbook = 1
            End If
         End If
 '
-' if password protection of workbook is active set the password now
-'
-        On Error Resume Next                  ' excell 2000 does not support password
-        If Usersettings.PasswordOnWB Then
-           LastOpenWorkbook.Password = "Gonsalves"
-        Else
-           LastOpenWorkbook.Password = ""
+        If DoOpenWorkbook = 0 Then
+           If silentBatch And Usersettings.PasswordOnWB And Not LastOpenWorkbook.HasPassword Then GoTo NeedsInput
+           If Not EnsureWorkbookPassword(LastOpenWorkbook) Then
+              LastOpenWorkbook.Close SaveChanges:=False
+              Set LastOpenWorkbook = Nothing
+              RemoveWBDataColl wbdata.WBName
+              DoOpenWorkbook = 2
+              Exit Function
+           End If
         End If
    End If
 
@@ -175,7 +180,15 @@ nofile:
            GetMsg("M117B"), vbExclamation, "Nadabas"
     DoOpenWorkbook = 2
     Exit Function
+NeedsInput:
+   LastOpenWorkbook.Close SaveChanges:=False
+   Set LastOpenWorkbook = Nothing
 OpenError:
+   If silentBatch Then
+       RemoveWBDataColl wbdata.WBName
+       DoOpenWorkbook = 3
+       Exit Function
+   End If
    RemoveWBDataColl wbdata.WBName
    MsgBox GetMsg1("M118", vbCrLf & err.Description), vbOKOnly  'Unable to open file
    DoOpenWorkbook = 2
@@ -185,6 +198,15 @@ End Function
 
 
 
+
+Private Function OpenRegisteredFile(ByVal fileName As String, ByVal links As Variant, ByVal readOnly As Boolean, ByVal silentBatch As Boolean) As Workbook
+    If silentBatch Then
+        Set OpenRegisteredFile = Workbooks.Open(fileName, UpdateLinks:=links, ReadOnly:=readOnly, _
+            Password:=vbNullString, WriteResPassword:=vbNullString)
+    Else
+        Set OpenRegisteredFile = Workbooks.Open(fileName, UpdateLinks:=links, ReadOnly:=readOnly)
+    End If
+End Function
 
  Public Sub ProtectMessage(WBtoOpen As clsWorkBookInfo, wbdata As clsWBData)
      If wbdata.FileIsReadOnly Then
