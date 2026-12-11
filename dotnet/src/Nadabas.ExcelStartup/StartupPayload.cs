@@ -90,7 +90,7 @@ internal sealed class StartupPayload : IDisposable
         }
     }
 
-    private static void RequirePlainPath(string path)
+    internal static void RequirePlainPath(string path)
     {
         for (var current = path; !string.IsNullOrEmpty(current); current = Path.GetDirectoryName(current))
             if ((File.GetAttributes(current) & FileAttributes.ReparsePoint) != 0)

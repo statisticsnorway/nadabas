@@ -48,13 +48,13 @@ New-Item -ItemType Directory -Path $profile -Force | Out-Null
 New-Item -Path $options -Force | Out-Null
 New-ItemProperty $options OPEN -Value 'unrelated.xll' | Out-Null
 $remove = Join-Path $root 'unins000.exe'
-if ($record.packageVersion -eq '6.2.13.1') {
+if ($record.packageVersion -in @('6.2.13.1','6.2.14.1')) {
     $public = @($record.installers | Where-Object variant -eq 'package')[0]
     $metadata = (Get-Item -LiteralPath $public.file).VersionInfo
     Check 'public product name, version and installer filename' (
         $metadata.ProductName.Trim() -ceq 'NADABAS for Excel' -and
         $metadata.ProductVersion.Trim() -ceq $record.packageVersion -and
-        (Split-Path $public.file -Leaf) -cmatch '^(UNSIGNED-)?NADABAS-6\.2\.13\.1-Setup\.exe$' -and
+        (Split-Path $public.file -Leaf) -cin @("NADABAS-$($record.packageVersion)-Setup.exe","UNSIGNED-NADABAS-$($record.packageVersion)-Setup.exe") -and
         (Get-FileHash -LiteralPath $public.file).Hash -eq $public.sha256)
     $prior = Join-Path (Split-Path $root) 'NADABAS-Loader-Test'
     New-Item -ItemType Directory -Path $prior | Out-Null
@@ -97,7 +97,7 @@ if ($CheckInstalledExcel) {
 foreach ($arch in @('x86','x64')) {
     $first = @("/TESTEXCELARCH=$arch", '/NADABASLANG=4')
     Invoke-TestSetup $setup $first $true
-    if ($record.packageVersion -eq '6.2.13.1') {
+    if ($record.packageVersion -in @('6.2.13.1','6.2.14.1')) {
         Check "$arch new install uses new directory, retains license and reports the package version" (
             (Get-ItemPropertyValue $uninstall InstallLocation).TrimEnd('\') -eq $root -and
             (Get-ItemPropertyValue $uninstall DisplayVersion) -ceq $record.packageVersion -and
@@ -109,6 +109,7 @@ foreach ($arch in @('x86','x64')) {
     Check "$arch correct startup bytes" ((Get-FileHash $xll).Hash -eq (Get-FileHash (Join-Path $dir "payload/$arch.xll")).Hash)
     Check "$arch approved workbook" ((Get-FileHash (Join-Path $root 'NADABAS.xlam')).Hash -eq $record.workbookSha256)
     if ($PreviousSignedPayload) {
+        Copy-Item -LiteralPath (Join-Path $PreviousSignedPayload 'NADABAS.xlam') -Destination (Join-Path $root 'NADABAS.xlam') -Force
         Copy-Item -LiteralPath (Join-Path $PreviousSignedPayload "$arch.xll") -Destination $xll -Force
         [IO.File]::AppendAllText($xll, 'modified upgrade fixture')
         $changed = (Get-FileHash $xll).Hash
@@ -116,7 +117,8 @@ foreach ($arch in @('x86','x64')) {
         Check "$arch modified earlier pilot preserved" ((Get-FileHash $xll).Hash -eq $changed)
         Copy-Item -LiteralPath (Join-Path $PreviousSignedPayload "$arch.xll") -Destination $xll -Force
         Invoke-TestSetup $setup $first $true
-        Check "$arch earlier signed pilot upgraded in place" ((Get-FileHash $xll).Hash -eq (Get-FileHash (Join-Path $dir "payload/$arch.xll")).Hash)
+        Check "$arch earlier signed pilot upgraded in place" ((Get-FileHash $xll).Hash -eq (Get-FileHash (Join-Path $dir "payload/$arch.xll")).Hash -and
+            (Get-FileHash (Join-Path $root 'NADABAS.xlam')).Hash -eq $record.workbookSha256)
     }
     $other = if ($arch -eq 'x86') { 'x64' } else { 'x86' }
     Invoke-TestSetup $movedSetup @("/TESTEXCELARCH=$other") $false

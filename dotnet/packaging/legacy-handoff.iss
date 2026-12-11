@@ -54,7 +54,7 @@ function KnownLegacyDigest(const Digest: String): Boolean;
 begin
   Result := Digest = BaselineHash;
 #ifdef FrameworkPilot
-  Result := Result or (Digest = PilotWorkbookHash) or
+  Result := Result or (Digest = PilotWorkbookHash) or (Digest = '{#Pilot013WorkbookHash}') or
     (Digest = '79F8942227815F0B47BC99AEE6BF82417D94C25C32EB6657CCF0B08B7514FC40');
 #endif
 #ifdef FrameworkVbaHandoff

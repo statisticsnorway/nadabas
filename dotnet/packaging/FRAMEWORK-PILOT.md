@@ -1,6 +1,6 @@
 # Install NADABAS for Excel
 
-For the small external trial, give participants the signed
+For the earlier 6.2.13.1 trial, give participants the signed
 `NADABAS-6.2.13.1-Setup.exe` and [installation instructions](INSTALL-NADABAS.md).
 Use test workbooks and databases. The Windows product name is **NADABAS for
 Excel**. The first three installer version numbers identify the workbook
@@ -12,6 +12,15 @@ installation upgrades under its registered directory to preserve its Excel
 startup entry, backup and uninstall history. A managed installation retains
 its separate update path. The 6.2.13.1 package includes the project license
 and the approved, byte-identical workbook and startup components from 1.1.3.
+
+## Workbook password pilot 6.2.14.1
+
+Use the signed NADABAS-6.2.14.1-Setup.exe and the [pilot instructions](INSTALL-NADABAS.md).
+The workbook identifies itself as 6.02.014. Both startup add-ins verify the
+new signed workbook before opening it. Build using the approved 6.02.014
+workbook and the default package version. For upgrade acceptance supply the
+signed 6.2.13.1 payload as PreviousSignedPayload. The public update check can
+still show the last public workbook version.
 
 ## Internal pilot history
 

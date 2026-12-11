@@ -3,7 +3,7 @@ param(
     [Parameter(Mandatory)][string]$Workbook,
     [Parameter(Mandatory)][string]$Compiler,
     [Parameter(Mandatory)][string]$Output,
-    [ValidateSet('1.1.1','1.1.3','6.2.13.1')][string]$PackageVersion = '6.2.13.1',
+    [ValidateSet('1.1.1','1.1.3','6.2.13.1','6.2.14.1')][string]$PackageVersion = '6.2.14.1',
     [string]$Pilot110Payload,
     [string]$Pilot113Payload,
     [string]$AllowedSigners,
@@ -13,9 +13,12 @@ $ErrorActionPreference = 'Stop'
 $repo = Split-Path $PSScriptRoot
 $publisher = 'A70F7882B2F9F5C6D23A22C8AEC70211854B9EAF'
 $digest = 'B51B3689F3391A6951DCB01533D93636BB9EC860FC6ECBE785C070E55EE6789A'
-$distribution = $PackageVersion -eq '6.2.13.1'
-if ($distribution -and -not $Pilot113Payload) { $Pilot113Payload = Split-Path (Resolve-Path -LiteralPath $Workbook).Path }
-if ($Pilot113Payload -and -not $distribution) { throw 'Use the signed 1.1.3 payload for 6.2.13.1 only.' }
+$passwordFix = $PackageVersion -eq '6.2.14.1'
+$workbookVersion = if ($passwordFix) { '6.02.014' } else { '6.02.013' }
+if ($passwordFix) { $digest = 'ECF7EC366ED57DAD04B5B1B2A8BBD7FF1B8AED7ED8876A14A2545352DEB34A08' }
+$distribution = $PackageVersion -in @('6.2.13.1','6.2.14.1')
+if (($PackageVersion -eq '6.2.13.1') -and -not $Pilot113Payload) { $Pilot113Payload = Split-Path (Resolve-Path -LiteralPath $Workbook).Path }
+if ($Pilot113Payload -and $PackageVersion -ne '6.2.13.1') { throw 'Use the signed 1.1.3 payload for 6.2.13.1 only.' }
 if (($PackageVersion -eq '1.1.1') -ne [bool]$Pilot110Payload) {
     throw 'Use the pinned previous XLLs only for 1.1.1. Version 1.1.3 builds the background release checker.'
 }
@@ -37,13 +40,13 @@ function Assert-Publisher([string]$Path, [switch]$Timestamped) {
 if (-not [IO.Path]::IsPathFullyQualified($Output) -or (Test-Path -LiteralPath $Output)) {
     throw 'Use a new absolute output directory.'
 }
-if ((Get-FileHash -LiteralPath $Workbook).Hash -ne $digest) { throw 'Use the approved 6.02.013 NADABAS.xlam.' }
+if ((Get-FileHash -LiteralPath $Workbook).Hash -ne $digest) { throw "Use the approved $workbookVersion NADABAS.xlam." }
 Assert-Publisher $Workbook
 $outputDir = (New-Item -ItemType Directory -Path $Output).FullName
 $payload = (New-Item -ItemType Directory -Path (Join-Path $outputDir 'payload')).FullName
 $build = Join-Path $outputDir 'build'
 if (-not ($Pilot110Payload -or $Pilot113Payload)) {
-    & dotnet build (Join-Path $repo 'dotnet/src/Nadabas.ExcelStartup') -c Release -p:FrameworkVbaPrototype=true -p:RestoreLockedMode=true --artifacts-path $build
+    & dotnet build (Join-Path $repo 'dotnet/src/Nadabas.ExcelStartup') -c Release -p:FrameworkVbaPrototype=true "-p:FrameworkWorkbook602014=$passwordFix" -p:RestoreLockedMode=true --artifacts-path $build
     if ($LASTEXITCODE) { throw 'Framework startup build failed.' }
 }
 $book = Join-Path $payload 'NADABAS.xlam'
@@ -100,7 +103,7 @@ $records = foreach ($variant in @('smoke','package')) {
     if ($signedSetup) { Assert-Publisher $installer -Timestamped }
     [pscustomobject]@{ variant=$variant; file=$installer; sha256=(Get-FileHash $installer).Hash; bytes=(Get-Item $installer).Length }
 }
-[ordered]@{ packageVersion=$PackageVersion; vbaVersion='6.02.013'; workbookSha256=$digest
+[ordered]@{ packageVersion=$PackageVersion; vbaVersion=$workbookVersion; workbookSha256=$digest
     sourceCommit=$approvedRevision; compilerVersion=$compilerVersion
     x86Sha256=(Get-FileHash -LiteralPath (Join-Path $payload 'x86.xll')).Hash
     x64Sha256=(Get-FileHash -LiteralPath (Join-Path $payload 'x64.xll')).Hash

@@ -2,10 +2,15 @@
 ; by this package. The Framework XLL independently verifies the workbook on open.
 #define FrameworkPilot
 #define FrameworkVbaHandoff
-#if PackageVersion == "6.2.13.1"
+#if (PackageVersion == "6.2.13.1") || (PackageVersion == "6.2.14.1")
   #define ExcelDistribution
 #endif
-#define PilotWorkbookHash "B51B3689F3391A6951DCB01533D93636BB9EC860FC6ECBE785C070E55EE6789A"
+#define Pilot013WorkbookHash "B51B3689F3391A6951DCB01533D93636BB9EC860FC6ECBE785C070E55EE6789A"
+#if PackageVersion == "6.2.14.1"
+  #define PilotWorkbookHash "ECF7EC366ED57DAD04B5B1B2A8BBD7FF1B8AED7ED8876A14A2545352DEB34A08"
+#else
+  #define PilotWorkbookHash Pilot013WorkbookHash
+#endif
 #ifdef SmokeTest
   #define FrameworkSmokeExcelState
   #define ProductName "NADABAS Framework Installer Smoke"
@@ -143,26 +148,31 @@ end;
 #endif
 
 procedure VerifyPayload(AllowPreviousPilot: Boolean);
-var Digest, PreviousDigest, Pilot112Digest, InstalledDigest, Workbook: String;
+var Digest, PreviousDigest, Pilot112Digest, Pilot113Digest, InstalledDigest, InstalledBook, Workbook: String;
     ApprovedPrevious: Boolean;
 begin
   if InstallX86 then begin
     Digest := '{#X86Hash}';
     PreviousDigest := 'E8BF70C4E0843FD97559FF7D42CC34B5C48D5146819694615A7825714BDD7E64';
+    Pilot113Digest := 'BA7966D332BDD21F489B4182D8A93EFF0DA3D08DB85B9E352FBD6F47721E007E';
     Pilot112Digest := '2DD8D351FAF67ECE456E000199B8ECCA1761F60B02239BF684753B4EE4D80C69';
   end else begin
     Digest := '{#X64Hash}';
     PreviousDigest := '73F02E427BE230E0D4FE1BCEFCB9400D66DF3BDB7A5123D7F48BF08C60B16A59';
+    Pilot113Digest := 'A3552A3BE07C8F86D4B69142D311F01A26BF82D54CB96D8CB6E1D126C3F3C39C';
     Pilot112Digest := 'C49E4786D090980175F3E474374AA28542C73579530F0692405322DC9154536E';
   end;
   Workbook := ExpandConstant('{app}\NADABAS.xlam');
   CheckLocalPath(Workbook);
   CheckLocalPath(LoaderPath);
   InstalledDigest := GetSHA256OfFile(LoaderPath);
-  ApprovedPrevious := AllowPreviousPilot and ((CompareText(InstalledDigest, PreviousDigest) = 0) or
-    (('{#PackageVersion}' <> '1.1.1') and (CompareText(InstalledDigest, Pilot112Digest) = 0)));
-  if (CompareText(GetSHA256OfFile(Workbook), PilotWorkbookHash) <> 0) or
-     ((CompareText(InstalledDigest, Digest) <> 0) and not ApprovedPrevious) then
+  InstalledBook := GetSHA256OfFile(Workbook);
+  if (CompareText(InstalledBook, PilotWorkbookHash) = 0) and (CompareText(InstalledDigest, Digest) = 0) then Exit;
+  ApprovedPrevious := AllowPreviousPilot and (CompareText(InstalledBook, '{#Pilot013WorkbookHash}') = 0) and
+    ((CompareText(InstalledDigest, PreviousDigest) = 0) or
+    (('{#PackageVersion}' <> '1.1.1') and (CompareText(InstalledDigest, Pilot112Digest) = 0)) or
+    (('{#PackageVersion}' = '6.2.14.1') and (CompareText(InstalledDigest, Pilot113Digest) = 0)));
+  if not ApprovedPrevious then
     RaiseException('The installed NADABAS files have changed. Contact IT support before replacing them.');
 end;
 
