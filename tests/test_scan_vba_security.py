@@ -214,6 +214,10 @@ class ApprovalFileTests(unittest.TestCase):
             {(finding.path, finding.rule_id) for finding in approved},
             {
                 (
+                    "vba/classes/clsImportMaster.cls",
+                    "file-delete",
+                ),
+                (
                     "vba/modules/DropBoxINterface.bas",
                     "process-terminate",
                 ),

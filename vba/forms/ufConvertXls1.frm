@@ -28,6 +28,14 @@ Private Sub CommandButton2_Click()
   Me.Hide
 End Sub
 
+Private Sub UserForm_QueryClose(Cancel As Integer, CloseMode As Integer)
+    If CloseMode = vbFormControlMenu Then
+        Cancel = True
+        Me.cancel = True
+        Me.Hide
+    End If
+End Sub
+
 Private Sub UserForm_Initialize()
     Translateform Me    ' translate all labels etc.
 End Sub

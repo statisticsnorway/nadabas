@@ -87,6 +87,29 @@ class VbaWorkbookMessageTests(unittest.TestCase):
                 self.assertLess(method.index(prompt), method.index(first_write))
                 self.assertIn("Password:=chosen", method)
 
+    def test_conversion_archives_the_original_only_after_a_verified_save(self):
+        converter = read_vba("vba", "modules", "ConvertXLS.bas")
+        method = procedure(converter, "Private Function ConvertOneWorkbook(", "End Function")
+        steps = (
+            "wb.SaveAs Filename:=target, FileFormat:=xlExcel12",
+            "StrComp(wb.FullName, target",
+            "If FileLen(target) = 0 Then GoTo Report",
+            "Name source As backup",
+            'GetMsg1("M193"',
+        )
+        positions = [method.index(step) for step in steps]
+        self.assertEqual(positions, sorted(positions))
+        self.assertIn("Not isAdministrator", converter)
+
+    def test_return_checks_the_main_credentials_before_releasing_reservations(self):
+        exchange = read_vba("vba", "modules", "cmdSatteliteSystem.bas")
+        save = read_vba("vba", "classes", "clsImportMaster.cls")
+        method = procedure(exchange, "Private Function ImportReturnedFile(", "End Function")
+        self.assertLess(method.index("master.SaveReturned"), method.index("ReleaseImportedWorkbook"))
+        for assignment in ("incoming.Password = openKey", "incoming.WritePassword = modifyKey"):
+            self.assertLess(save.index(assignment), save.index("incoming.SaveAs"))
+        self.assertLess(save.index("Set probe = Inspect(stagePath"), save.index("If ReplaceFile("))
+
     def test_new_messages_have_all_supported_translations(self):
         messages = {
             row["key"]: row for row in self.resources if row["sheet"] == "Messages"
@@ -114,6 +137,15 @@ class VbaWorkbookMessageTests(unittest.TestCase):
                 "FilePassMismatch",
                 "FilePassStopped",
                 "FilePassBatch",
+                "ConvertIncomplete",
+                "ConvertCloseFile",
+                "MasterPasswordLabel",
+                "MasterOpenKey",
+                "MasterWriteKey",
+                "MasterVerifyFailed",
+                "MasterImportFailed",
+                "MasterStatusFailed",
+                "MasterBackupKept",
             },
         )
         self.assertIn("moved or renamed", messages["M117B"]["english"])

@@ -4,123 +4,118 @@ Option Private Module
 
 Global FileConversionInProgress As Boolean
 
-
 Public Sub DoConvertToXlsb()
-     ufConvertXls1.Show vbModal
-     If ufConvertXls1.cancel Then Exit Sub
-     ConvertBooksToXLSB
+    Dim confirmed As Boolean
+    If Not isAdministrator Or FileConversionInProgress Then Exit Sub
+    ufConvertXls1.cancel = True
+    ufConvertXls1.Show vbModal
+    confirmed = Not ufConvertXls1.cancel
+    Unload ufConvertXls1
+    If confirmed Then ConvertBooksToXLSB
 End Sub
 
-
-
-
 Private Sub ConvertBooksToXLSB()
-
-Dim WBinfo As clsWorkBookInfo
-Dim FileExt As String
-Dim fullname As String
-Dim backupname As String
-Dim NewName As String
-
-Dim sFullName As String
-Dim sBackupName As String
-Dim sNewName As String
-
-Dim converted As Workbook
-Dim ReadOnly As Boolean
-'
-    OpenDb
+    Dim info As clsWorkBookInfo
+    Dim complete As Boolean
+    On Error GoTo Failed
+    FileConversionInProgress = True
     CurrentDB.LoadWorkbookInfo
-    CloseDB
-
+    Unload ufConvertXLS
     ufConvertXLS.CommandButton2.Visible = False
     ufConvertXLS.Show vbModeless
-    FileConversionInProgress = True
-    ' Keep Excel visible for its native file-password prompt.
-
-    For Each WBinfo In CurrentDB.WorkBooks
-        ufConvertXLS.AddText GetMsg1("M186", WBinfo.path & "\" & WBinfo.WorkbookName)
-        fullname = GetFullWorkbookName(AppendBasePath(WBinfo.path) & "\" & WBinfo.WorkbookName)
-
-        If fullname = "" Then
-           ufConvertXLS.AddText GetMsg("M187") 'File not found
-           GoTo nameerr
-        End If
-
-        FileExt = GetFileExtension(fullname)
-        If FileExt = "xlsb" Then
-            ufConvertXLS.AddText GetMsg("M188") 'File is allready xlsb
-            GoTo nameerr
-        End If
-
-        If MultipleFiles Then    ' from GetFullWorkbookName
-           ufConvertXLS.AddText GetMsg("M189") 'Multiple files, not processed
-           GoTo nameerr
-        End If
-
-
-        backupname = AppendBasePath(WBinfo.path) & _
-                     "\Backup_" & WBinfo.WorkbookName & "." & FileExt
-
-        NewName = AppendBasePath(WBinfo.path) & _
-                     "\" & WBinfo.WorkbookName & ".xlsb"
-
-        sBackupName = DropBasePath(backupname)
-        sFullName = DropBasePath(fullname)
-        sNewName = DropBasePath(NewName)
-
-        If fsFileExists(backupname) Then
-           ufConvertXLS.AddText GetMsg("M190")  'Backupfile exist
-           GoTo nameerr
-        End If
-        If fsFileExists(NewName) Then
-           ufConvertXLS.AddText GetMsg("M191")  '.xlsb file exist
-            GoTo nameerr
-        End If
-        On Error GoTo nameerr1
-        ReadOnly = fsFileIsReadOnly(fullname)
-        Name fullname As backupname
-        ufConvertXLS.AddText GetMsg1("M192", sBackupName)                          'File renamed to
-        On Error GoTo OpenError
-        Set converted = WorkBooks.Open(filename:=backupname, ReadOnly:=ReadOnly, UpdateLinks:=False)
-        If Not EnsureWorkbookPasswordForConversion(converted) Then GoTo RestoreOriginal
-        On Error GoTo SaveError
-        converted.SaveAs filename:=NewName, FileFormat:=50, ReadOnlyRecommended:=False, CreateBackup:=False
-        ufConvertXLS.AddText GetMsg1("M193", sNewName)
-        converted.Close SaveChanges:=False
-        Set converted = Nothing
-        GoTo nameerr
-
-SaveError:
-        ufConvertXLS.AddText GetMsg("M194")
-        Resume RestoreOriginal
-OpenError:
-        ufConvertXLS.AddText GetMsg("M195")
-        Resume RestoreOriginal
-RestoreOriginal:
-        On Error GoTo nameerr1
-        If Not converted Is Nothing Then converted.Close SaveChanges:=False
-        Set converted = Nothing
-        Name backupname As fullname
-        ufConvertXLS.AddText GetMsg("M196")
-        GoTo nameerr
-nameerr1:
-        ufConvertXLS.AddText GetMsg("M197")
-        Resume nameerr
-nameerr:
-      If FileConversionInProgress = False Then
-       ufConvertXLS.AddText GetMsg("M198")   'Conversion cancelled"
-          Exit For
-       End If
-    Next WBinfo
-
-    ufConvertXLS.AddText GetMsg("M199")  'Conversion Done
+    complete = True
+    For Each info In CurrentDB.WorkBooks
+        If ufConvertXLS.StopRequested Then Exit For
+        If Not ConvertOneWorkbook(info) Then complete = False
+    Next info
+    If ufConvertXLS.StopRequested Then
+        ufConvertXLS.AddText GetMsg("M198")
+    ElseIf complete Then
+        ufConvertXLS.AddText GetMsg("M199")
+    Else
+        ufConvertXLS.AddText GetMsg("ConvertIncomplete")
+    End If
+Finished:
+    FileConversionInProgress = False
     ufConvertXLS.CommandButton1.Visible = False
     ufConvertXLS.CommandButton2.Visible = True
     ufConvertXLS.Textcancel.Caption = ""
-    Application.Visible = True
-    FileConversionInProgress = False
- End Sub
+    Exit Sub
+Failed:
+    ufConvertXLS.AddText GetMsg("ConvertIncomplete") & vbCrLf & Err.Description
+    Resume Finished
+End Sub
+
+Private Function ConvertOneWorkbook(ByVal info As clsWorkBookInfo) As Boolean
+    Dim source As String, target As String, backup As String, ext As String
+    Dim wb As Workbook, opened As Workbook
+    Dim message As String, oldSecurity As Long
+    On Error GoTo Failed
+    oldSecurity = Application.AutomationSecurity
+    source = GetFullWorkbookName(AppendBasePath(info.path) & "\" & info.WorkbookName)
+    ufConvertXLS.AddText GetMsg1("M186", info.WorkbookName)
+    If ufConvertXLS.StopRequested Then Exit Function
+    If Len(source) = 0 Then
+        message = GetMsg("M187")
+    ElseIf MultipleFiles Then
+        message = GetMsg("M189")
+    Else
+        ext = GetFileExtension(source)
+        If StrComp(ext, "xlsb", vbTextCompare) = 0 Then
+            ufConvertXLS.AddText GetMsg("M188")
+            ConvertOneWorkbook = True
+            Exit Function
+        End If
+        target = GetPath(source) & info.WorkbookName & ".xlsb"
+        backup = GetPath(source) & "Backup_" & info.WorkbookName & "." & ext
+        If fsFileExists(backup) Then message = GetMsg("M190")
+        If fsFileExists(target) Then message = GetMsg("M191")
+    End If
+    If Len(message) > 0 Then GoTo Report
+    For Each opened In Workbooks
+        If StrComp(opened.Name, GetFilename(source), vbTextCompare) = 0 Then
+            message = GetMsg("ConvertCloseFile")
+            GoTo Report
+        End If
+    Next opened
+
+    Application.AutomationSecurity = msoAutomationSecurityForceDisable
+    Set wb = Workbooks.Open(Filename:=source, UpdateLinks:=0, AddToMru:=False)
+    Application.AutomationSecurity = oldSecurity
+    If wb.ReadOnly And Not fsFileIsReadOnly(source) Then
+        message = GetMsg("ConvertCloseFile")
+        GoTo Report
+    End If
+    message = GetMsg("M198")
+    If Not EnsureWorkbookPasswordForConversion(wb) Then GoTo Report
+    If ufConvertXLS.StopRequested Then GoTo Report
+    If fsFileExists(target) Or fsFileExists(backup) Then
+        message = GetMsg("M191")
+        GoTo Report
+    End If
+    message = GetMsg("M194")
+    wb.SaveAs Filename:=target, FileFormat:=xlExcel12, ReadOnlyRecommended:=wb.ReadOnlyRecommended, CreateBackup:=False
+    If StrComp(wb.FullName, target, vbTextCompare) <> 0 Or Not wb.Saved Or wb.FileFormat <> xlExcel12 Then GoTo Report
+    If Not fsFileExists(target) Then GoTo Report
+    If FileLen(target) = 0 Then GoTo Report
+    wb.Close SaveChanges:=False
+    Set wb = Nothing
+    ' Keep the registered original at its ordinary path until Excel commits the XLSB.
+    message = GetMsg("M197")
+    Name source As backup
+    ufConvertXLS.AddText GetMsg1("M192", DropBasePath(backup))
+    ufConvertXLS.AddText GetMsg1("M193", DropBasePath(target))
+    ConvertOneWorkbook = True
+    Exit Function
+Failed:
+    message = message & " " & Err.Description
+    Resume Report
+Report:
+    On Error Resume Next
+    Application.AutomationSecurity = oldSecurity
+    If Not wb Is Nothing Then wb.Close SaveChanges:=False
+    ufConvertXLS.AddText message
+End Function
 
 Private Function EnsureWorkbookPasswordForConversion(wb As Workbook) As Boolean
     Dim chosen As String

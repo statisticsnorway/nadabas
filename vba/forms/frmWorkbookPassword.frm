@@ -16,10 +16,17 @@ Attribute VB_Exposed = False
 
 Option Explicit
 Private accepted As Boolean
+Private existing As Boolean
 
-Public Function Choose(ByVal purpose As String, ByRef chosen As String) As Boolean
+Public Function Choose(ByVal purpose As String, ByRef chosen As String, Optional ByVal current As Boolean = False) As Boolean
     chosen = vbNullString
     accepted = False
+    existing = current
+    If existing Then
+        lblNew.Caption = GetMsg("MasterPasswordLabel")
+        lblConfirm.Visible = False
+        txtConfirm.Visible = False
+    End If
     lblPurpose.Caption = purpose
     Me.Show vbModal
     If accepted Then chosen = txtNew.Text
@@ -31,6 +38,13 @@ Private Sub UserForm_Initialize()
 End Sub
 
 Private Sub cmdOK_Click()
+    If existing Then
+        If Len(txtNew.Text) > 0 Then
+            accepted = True
+            Me.Hide
+        End If
+        Exit Sub
+    End If
     If Len(Trim$(txtNew.Text)) = 0 Or Len(txtNew.Text) > 15 Then
         MsgBox GetMsg("FilePassLength"), vbExclamation, "NADABAS"
         Exit Sub

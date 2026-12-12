@@ -2,9 +2,9 @@ Attribute VB_Name = "cmdSetRemovePassword"
 Option Explicit
 Option Private Module
 
-Public Function ChooseWorkbookPassword(ByVal purpose As String, ByRef chosen As String) As Boolean
+Public Function ChooseWorkbookPassword(ByVal purpose As String, ByRef chosen As String, Optional ByVal current As Boolean = False) As Boolean
     Dim dialog As New frmWorkbookPassword
-    ChooseWorkbookPassword = dialog.Choose(purpose, chosen)
+    ChooseWorkbookPassword = dialog.Choose(purpose, chosen, current)
     Unload dialog
 End Function
 

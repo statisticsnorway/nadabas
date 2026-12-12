@@ -34,9 +34,9 @@ class VbaVersionUpdateTests(unittest.TestCase):
             REPOSITORY_ROOT / "vba" / "modules" / "DbCreateTables.bas"
         ).read_text(encoding="utf-8-sig")
 
-    def test_release_source_is_version_6_02_014_without_test_override(self):
+    def test_release_source_is_version_6_02_015_without_test_override(self):
         self.assertIn(
-            'Private Const CURRENT_VERSION As String = "6.02.014"',
+            'Private Const CURRENT_VERSION As String = "6.02.015"',
             self.update_source,
         )
         self.assertIn(
@@ -132,7 +132,7 @@ class VbaVersionUpdateTests(unittest.TestCase):
             "Public Function AboutBuildDate() As String", 1
         )[1].split("End Function", 1)[0]
         self.assertIn(
-            'Private Const RELEASE_DATE_ISO As String = "2026-12-11"',
+            'Private Const RELEASE_DATE_ISO As String = "2026-12-12"',
             self.update_source,
         )
         self.assertEqual(about_date.strip(), "AboutBuildDate = RELEASE_DATE_ISO")
@@ -225,6 +225,16 @@ class VbaVersionUpdateTests(unittest.TestCase):
                 ("Messages", "FilePassMismatch", ""),
                 ("Messages", "FilePassStopped", ""),
                 ("Messages", "FilePassBatch", ""),
+                ("Ribbon", "btnConvertToxlsb", ""),
+                ("Messages", "ConvertIncomplete", ""),
+                ("Messages", "ConvertCloseFile", ""),
+                ("Messages", "MasterPasswordLabel", ""),
+                ("Messages", "MasterOpenKey", ""),
+                ("Messages", "MasterWriteKey", ""),
+                ("Messages", "MasterVerifyFailed", ""),
+                ("Messages", "MasterImportFailed", ""),
+                ("Messages", "MasterStatusFailed", ""),
+                ("Messages", "MasterBackupKept", ""),
                 ("Forms", "frmWorkbookPassword", "CAPTION"),
                 ("Forms", "frmWorkbookPassword", "lblNew"),
                 ("Forms", "frmWorkbookPassword", "lblConfirm"),
