@@ -31,8 +31,8 @@ reviewable source of truth.
   adding **Yes to all** and **No to all** for save conflicts and an empty-only
   structure editor adapted from [karna-stats' PR #41](https://github.com/statisticsnorway/nadabas/pull/41).
   See the [integration and credit guide](docs/operations/pr41-empty-key-family-integration.qmd).
-- For release 6.02.005, keep the two extracted, signed files together and start
-  the installation from `NADABAS.6.02.005.xlsm`. The companion
+- For release 6.02.012, keep the two extracted, signed files together and start
+  the installation from `NADABAS.6.02.012.xlsm`. The companion
   `NADABAS.xlam` is the add-in that contains the VBA project. See the
   [6.02.005 release and installation record](docs/operations/release-6.02.005.qmd)
   for checksums, signature checks, and the clean-install procedure.

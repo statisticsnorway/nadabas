@@ -337,6 +337,9 @@ xmlns="http://schemas.microsoft.com/office/2009/07/customui">
                  getEnabled="NADABAS.RibbonUI.EnabledmnuAdministration"
            >
 
+             <button id="btnConvertToxlsb"
+                     getLabel="NADABAS.RibbonUI.CommonGetLabel"
+                     onAction="NADABAS.RibbonUI.btnConvertToxlsbClick" />
              <button id="ShowWB"
                      getLabel="NADABAS.RibbonUI.CommonGetLabel"
                      onAction="NADABAS.RibbonUI.ShowWBClick"

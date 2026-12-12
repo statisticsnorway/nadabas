@@ -1,4 +1,5 @@
 import unittest
+import xml.etree.ElementTree as ET
 import zipfile
 from pathlib import Path
 
@@ -11,11 +12,26 @@ TEST_TEMP_ROOT = REPOSITORY_ROOT / "build" / "test-fixtures"
 
 
 class ApplyOfficeUiTests(unittest.TestCase):
+    def test_conversion_command_is_in_the_administration_menu(self):
+        for name in ("customUI.xml", "customUI14.xml"):
+            with self.subTest(name=name):
+                root = ET.parse(REPOSITORY_ROOT / "vba" / "customUI" / name)
+                button = ".//{*}button[@id='btnConvertToxlsb']"
+                self.assertEqual(len(root.findall(button)), 1)
+                menu = root.find(
+                    ".//{*}group[@id='grpAdministration']/{*}menu[@id='mnuAdministration']"
+                )
+                self.assertIsNotNone(menu)
+                self.assertEqual(
+                    menu.find(button).get("onAction"),
+                    "NADABAS.RibbonUI.btnConvertToxlsbClick",
+                )
+
     def test_repository_resource_rows_are_valid(self):
         rows = read_resource_rows(
             REPOSITORY_ROOT / "vba" / "resources" / "office-ui.csv"
         )
-        self.assertEqual(len(rows), 28)
+        self.assertEqual(len(rows), 52)
         self.assertEqual({row.sheet for row in rows}, {"Forms", "Messages", "Ribbon"})
         self.assertTrue(all(row.indonesian.strip() for row in rows))
 

@@ -34,9 +34,9 @@ class VbaVersionUpdateTests(unittest.TestCase):
             REPOSITORY_ROOT / "vba" / "modules" / "DbCreateTables.bas"
         ).read_text(encoding="utf-8-sig")
 
-    def test_release_source_is_version_6_02_005_without_test_override(self):
+    def test_release_source_is_version_6_02_015_without_test_override(self):
         self.assertIn(
-            'Private Const CURRENT_VERSION As String = "6.02.005"',
+            'Private Const CURRENT_VERSION As String = "6.02.015"',
             self.update_source,
         )
         self.assertIn(
@@ -147,6 +147,20 @@ class VbaVersionUpdateTests(unittest.TestCase):
         self.assertNotIn("CheckLatestVersionClick", self.about_source)
         self.assertNotIn("WithEvents releaseButton", self.about_source)
 
+    def test_about_shows_the_fixed_date_of_the_published_release(self):
+        about_date = self.update_source.split(
+            "Public Function AboutBuildDate() As String", 1
+        )[1].split("End Function", 1)[0]
+        self.assertIn(
+            'Private Const RELEASE_DATE_ISO As String = "2026-12-12"',
+            self.update_source,
+        )
+        self.assertEqual(about_date.strip(), "AboutBuildDate = RELEASE_DATE_ISO")
+        self.assertIn(
+            "Me.Label2.Caption = InterfaceVersionUpdate.AboutBuildDate",
+            self.about_source,
+        )
+
     def test_only_administrator_can_change_database_wide_setting(self):
         self.assertIn("Public CheckForUpdates As Boolean", self.settings_source)
         self.assertIn("CheckForUpdates = True", self.settings_source)
@@ -201,6 +215,9 @@ class VbaVersionUpdateTests(unittest.TestCase):
                 ("Messages", "ManagedUpdateUnavailable", ""),
                 ("Messages", "DimensionLengthInvalid", ""),
                 ("Ribbon", "tglVersionCheck", ""),
+                ("Ribbon", "tglShowExchangeTools", ""),
+                ("Ribbon", "tipExchangeTools", ""),
+                ("Ribbon", "helpExchangeTools", ""),
                 ("Forms", "dlgPutLog", "cmdYesAll"),
                 ("Forms", "dlgPutLog", "cmdNoAll"),
                 ("Forms", "frmKeyFamily", "cmdEditStructure"),
@@ -221,6 +238,33 @@ class VbaVersionUpdateTests(unittest.TestCase):
                 ("Messages", "M215B", ""),
                 ("Messages", "M215C", ""),
                 ("Messages", "M216", ""),
+                ("Messages", "ManagedUpdateUnavailable", ""),
+                ("Messages", "DimensionLengthInvalid", ""),
+                ("Messages", "ExchangePreferenceError", ""),
+                ("Messages", "FilePassFor", ""),
+                ("Messages", "FilePassSatellite", ""),
+                ("Messages", "FilePassCopies", ""),
+                ("Messages", "FilePassGroup", ""),
+                ("Messages", "FilePassRemove", ""),
+                ("Messages", "FilePassConvert", ""),
+                ("Messages", "FilePassLength", ""),
+                ("Messages", "FilePassMismatch", ""),
+                ("Messages", "FilePassStopped", ""),
+                ("Messages", "FilePassBatch", ""),
+                ("Ribbon", "btnConvertToxlsb", ""),
+                ("Messages", "ConvertIncomplete", ""),
+                ("Messages", "ConvertCloseFile", ""),
+                ("Messages", "MasterPasswordLabel", ""),
+                ("Messages", "MasterOpenKey", ""),
+                ("Messages", "MasterWriteKey", ""),
+                ("Messages", "MasterVerifyFailed", ""),
+                ("Messages", "MasterImportFailed", ""),
+                ("Messages", "MasterStatusFailed", ""),
+                ("Messages", "MasterBackupKept", ""),
+                ("Forms", "frmWorkbookPassword", "CAPTION"),
+                ("Forms", "frmWorkbookPassword", "lblNew"),
+                ("Forms", "frmWorkbookPassword", "lblConfirm"),
+                ("Forms", "frmWorkbookPassword", "cmdCancel"),
             },
         )
         for row in rows:

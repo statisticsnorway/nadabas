@@ -56,6 +56,13 @@ repos:
         language: system
         types: [toml]
 
+      - id: nadabas-vba-security
+        name: Check exported VBA for security findings
+        entry: python tools/scan_vba_security.py vba --approvals tools/vba-security-approvals.json
+        language: system
+        files: ^(vba/|tools/(scan_vba_security\.py|vba-security-approvals\.json)$)
+        pass_filenames: false
+
       # Python tools
       - id: check-ast
         name: Check Python syntax
