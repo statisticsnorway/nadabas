@@ -22,6 +22,19 @@ workbook and the default package version. For upgrade acceptance supply the
 signed 6.2.13.1 payload as PreviousSignedPayload. The public update check can
 still show the last public workbook version.
 
+## Automatic update pilot
+
+Install the signed 6.2.14.2 package locally to enable the update channel.
+Its workbook reports 6.02.014. Attach the signed 6.2.15.1 installer,
+`appcast.xml` and `appcast.xml.signature` together to the GitHub release
+tagged `v6.02.015`. Publish it as Latest so the client can discover it.
+Keep the 6.2.14.2 installer for local setup.
+
+After publication, select **Check for updates**. When the download is ready,
+save your work and select **Restart Excel and update NADABAS**. Open **About**
+after Excel reopens and check that the workbook reports **6.02.015**.
+Automatic checks run in the background and are throttled across sessions.
+
 ## Internal pilot history
 
 The Framework pilot packages VBA 6.02.013, including its classification import
