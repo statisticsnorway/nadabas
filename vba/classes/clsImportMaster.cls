@@ -189,4 +189,3 @@ End Sub
 Private Sub Class_Terminate()
     ReleaseGuard
 End Sub
-
