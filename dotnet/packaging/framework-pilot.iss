@@ -93,6 +93,15 @@ Source: "{#PayloadDir}\x86.txt"; DestDir: "{app}"; DestName: "excel-architecture
 Source: "{#PayloadDir}\x64.txt"; DestDir: "{app}"; DestName: "excel-architecture.txt"; Check: InstallX64; Flags: ignoreversion
 [UninstallDelete]
 Type: files; Name: "{app}\legacy-migration.required"
+#ifdef UpdateHelperHash
+Type: files; Name: "{app}\download.lock"
+Type: files; Name: "{app}\platform-update.lock"
+Type: files; Name: "{app}\last-download-check.json"
+Type: files; Name: "{app}\skipped-package-version"
+Type: files; Name: "{app}\pending-platform-update"
+Type: files; Name: "{app}\diagnostics\last-download.json"
+Type: dirifempty; Name: "{app}\diagnostics"
+#endif
 #ifdef ExcelDistribution
 [Messages]
 FinishedLabelNoIcons=Open Excel and select the NADABAS tab to get started.
@@ -191,12 +200,12 @@ begin
     else ApprovedPrevious := CompareText(InstalledDigest, 'FF7AEDA38FB9D879E0419894DCCE9C9A2A7436F83762BB34633B66E7D0A65C0F') = 0;
 #if PackageVersion == "6.2.15.1"
     if not ApprovedPrevious then begin
-      if InstallX86 then ApprovedPrevious := CompareText(InstalledDigest, 'C3F0598FAE6FAFD0728676036004D1571D5514097B501ABA3049F8D97E07599B') = 0
-      else ApprovedPrevious := CompareText(InstalledDigest, '301838D85ABD07DFC5C55D59304A3233CAE71FE287C32448F69BCF13456BC7D4') = 0;
+      if InstallX86 then ApprovedPrevious := CompareText(InstalledDigest, '8EA750B901F6467DC9241A7B39E03B535614A0A20AE1459184A2C80504ED1F39') = 0
+      else ApprovedPrevious := CompareText(InstalledDigest, '3563D78E82F9B2314AA6893F3A3D8C0E4358A0C02BEA0E95E58FF60B5CC34911') = 0;
       if ApprovedPrevious then begin
         CheckLocalPath(ExpandConstant('{app}\updater\Nadabas.PackageUpdate.exe'));
         ApprovedPrevious := CompareText(GetSHA256OfFile(ExpandConstant('{app}\updater\Nadabas.PackageUpdate.exe')),
-          '4A6F4B3F82A5D12EC5BA344CA8C289BEF1DBC008A35578F3EBD76B5F8C663BBA') = 0;
+          'EACB666F87B824936BEF06629DF2B4AFDB582B75F425BEA4BC74AA003E165311') = 0;
       end;
     end;
 #endif
