@@ -45,6 +45,18 @@ try
         Console.WriteLine("Cancelled");
         return 0;
     }
+    if (args.Length == 4 && args[0] == "prepare-excel-restart" &&
+        int.TryParse(args[2], out var excelPid) && long.TryParse(args[3], out var excelTicks))
+    {
+        var root = PackageRules.SafePath(args[1]);
+        var id = PlatformHandoff.ReadId(root) ?? throw new IOException("No verified update is ready.");
+        using var excel = System.Diagnostics.Process.GetProcessById(excelPid);
+        if (excel.StartTime.ToUniversalTime().Ticks != excelTicks || !excel.ProcessName.Equals("EXCEL", StringComparison.OrdinalIgnoreCase))
+            throw new IOException("The original Excel session has ended.");
+        using var waiter = PlatformHandoff.LaunchReadyWaiter(root, id, excel);
+        Console.WriteLine("restart-helper-ready");
+        return 0;
+    }
     if (args.Length == 5 && args[0] == "wait-apply" && int.TryParse(args[3], out var pid) && long.TryParse(args[4], out var ticks))
     {
         await PlatformHandoff.WaitAndApply(args[1], args[2], pid, ticks);

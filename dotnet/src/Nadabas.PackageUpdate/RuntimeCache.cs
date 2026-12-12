@@ -37,9 +37,20 @@ internal sealed class RuntimeCache : IDisposable
     private static FileStream Use(string cache) => new(PackageRules.SafePath(Path.Combine(cache, "runtime-use.lock")),
         FileMode.OpenOrCreate, FileAccess.Read, FileShare.Read);
 
+#if NADABAS_EXCEL_PACKAGE
+    // The signed single-file helper carries its runtime into the external job.
+    internal static RuntimeCache? LeaseForExecution(string installation, string cache)
+    {
+        PackageRules.RequireOutside(installation, cache);
+        PackageRules.RequireCachedExecutable(Environment.ProcessPath!, Path.Combine(cache, "Nadabas.PackageUpdate.exe"));
+        return null;
+    }
+#else
     internal static RuntimeCache? LeaseForExecution(string installation, string cache) =>
         LeaseForExecution(installation, cache, System.Runtime.InteropServices.RuntimeEnvironment.GetRuntimeDirectory(),
             System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture, EmbeddedManifest());
+
+#endif
 
     internal static RuntimeCache? LeaseForExecution(string installation, string cache, string loadedDirectory,
         System.Runtime.InteropServices.Architecture architecture, IEnumerable<string> manifest)

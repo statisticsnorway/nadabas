@@ -53,7 +53,8 @@ public static class AutomaticUpdates
         catch (IOException) { return new("checking"); }
         using (gate)
         {
-            if (PlatformHandoff.ReadId(root) is not null) return new("ready");
+            if (PlatformHandoff.ReadId(root) is { } pending)
+                return new("ready", PlatformHandoff.Verify(root, pending).Version);
             var attemptPath = PackageRules.SafePath(Path.Combine(root, "last-download-check.json"));
             if (!manual && File.Exists(attemptPath) && new FileInfo(attemptPath).Length < 2048)
             {

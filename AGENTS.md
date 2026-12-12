@@ -1,5 +1,9 @@
 # Working on NADABAS
 
+Prepare branches, commits, tests, artifacts and PR text locally. The maintainer
+pushes and opens the PR. Writing to GitHub requires an explicit instruction in
+the current request naming that remote action and its target.
+
 Maintainer review draft, revised 2026-11-11.
 This file applies throughout this repository. Follow the user's current task
 and any more specific instructions in the directory being changed.

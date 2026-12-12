@@ -35,7 +35,11 @@ public sealed class FrameworkVbaStartup : IExcelAddIn
             if (!string.Equals((string)excel.Run(versionMacro), FrameworkVbaWorkbook.Version, StringComparison.Ordinal))
                 throw new IOException("The loaded add-in did not report the approved NADABAS version.");
 
+#if NADABAS_EXCEL_UPDATES
+            updates = new FrameworkUpdateNotifications(Path.GetDirectoryName(payload.Path)!);
+#else
             updates = new FrameworkUpdateNotifications(() => workbook!.FollowHyperlink(FrameworkReleaseCheck.DownloadPage));
+#endif
             excel.Run("'NADABAS.xlam'!InterfaceVersionUpdate.EnableManagedUpdates");
             initializationStarted = true;
             workbook!.RunAutoMacros(AutoOpenMacro);

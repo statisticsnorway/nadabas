@@ -14,7 +14,9 @@ internal sealed record PendingPackage(int SchemaVersion, string Root, string Pre
 [SupportedOSPlatform("windows")]
 internal static class PackageJob
 {
+#if !NADABAS_EXCEL_PACKAGE
     private const string Marker = "NADABAS version-store prototype v1";
+#endif
     private const string JobName = "package-update.json";
 
     internal static PendingPackage Stage(string root, string installer, string cache, bool smoke)
@@ -38,7 +40,9 @@ internal static class PackageJob
         var verified = VerifyPackage(cachedInstaller, smoke);
         if (verified != incoming) throw new IOException("Package changed during preparation.");
         File.Copy(self, Path.Combine(cache, "Nadabas.PackageUpdate.exe"));
+#if !NADABAS_EXCEL_PACKAGE
         using var runtime = RuntimeCache.StageForCurrentRuntime(root, cache);
+#endif
         var pending = new PendingPackage(1, root, current, incoming, Hash(cachedInstaller), smoke);
         Write(cache, JobName, pending);
         Write(cache, "status.json", new { status = "ready", pending.TargetVersion });
@@ -108,10 +112,15 @@ internal static class PackageJob
 
     internal static string InstalledVersion(string root, bool smoke)
     {
+#if NADABAS_EXCEL_PACKAGE
+        using var user = RegistryKey.OpenBaseKey(RegistryHive.CurrentUser, RegistryView.Registry32);
+        var identity = smoke ? "NadabasFrameworkPilotSmoke_is1" : "{422C669C-57F7-4621-9BCC-ED484460CF62}_is1";
+#else
         if (File.ReadAllText(PackageRules.SafePath(Path.Combine(root, ".nadabas-version-store"))).TrimEnd() != Marker)
             throw new IOException("Unknown installation.");
         using var user = RegistryKey.OpenBaseKey(RegistryHive.CurrentUser, RegistryView.Registry64);
         var identity = smoke ? "NadabasLoaderInstallerSmoke_is1" : "{8C18DA56-6F3D-4B42-B114-CC449364E8F9}_is1";
+#endif
         using var key = user.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Uninstall\" + identity);
         var location = key?.GetValue("InstallLocation") as string;
         if (location is null || !PackageRules.SafePath(location).Equals(root, StringComparison.OrdinalIgnoreCase))
@@ -123,7 +132,12 @@ internal static class PackageJob
     {
         PublisherTrust.Verify(path);
         var info = FileVersionInfo.GetVersionInfo(path);
-        if (info.ProductName?.Trim() != (smoke ? "NADABAS Installer Smoke" : "NADABAS Loader Test"))
+#if NADABAS_EXCEL_PACKAGE
+        var expectedProduct = smoke ? "NADABAS Framework Installer Smoke" : "NADABAS for Excel";
+#else
+        var expectedProduct = smoke ? "NADABAS Installer Smoke" : "NADABAS Loader Test";
+#endif
+        if (info.ProductName?.Trim() != expectedProduct)
             throw new IOException("Signed executable is not the expected NADABAS installer.");
         return new Version(info.FileMajorPart, info.FileMinorPart, info.FileBuildPart, info.FilePrivatePart).ToString();
     }

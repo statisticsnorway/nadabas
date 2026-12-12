@@ -5,7 +5,10 @@ namespace Nadabas.ExcelStartup;
 internal sealed class FrameworkVbaWorkbook : IDisposable
 {
     internal const string FileName = "NADABAS.xlam";
-#if NADABAS_602014
+#if NADABAS_602015
+    internal const string Version = "6.02.015";
+    private const string ApprovedHash = "B7C2C0CF38EC66BFCF8220CE86DDB06D3870D6149DE7EA63A3281FED4756402F";
+#elif NADABAS_602014
     internal const string Version = "6.02.014";
     private const string ApprovedHash = "ECF7EC366ED57DAD04B5B1B2A8BBD7FF1B8AED7ED8876A14A2545352DEB34A08";
 #else

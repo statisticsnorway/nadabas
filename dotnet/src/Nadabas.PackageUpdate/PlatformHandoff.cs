@@ -144,8 +144,10 @@ public static class PlatformHandoff
             throw new IOException("The cached helper differs from the installed helper.");
         PublisherTrust.Verify(path);
         var start = new ProcessStartInfo(path) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
+#if !NADABAS_EXCEL_PACKAGE
         var helperRuntime = Nadabas.Hosting.RuntimeChildProcess.Configure(start, root);
         using var runtimeLease = PrepareRuntime(start, root, Cache(root, id), helperRuntime, waitForReady);
+#endif
         foreach (var argument in new[] { "wait-apply", root, id, excel.Id.ToString(System.Globalization.CultureInfo.InvariantCulture),
             excel.StartTime.ToUniversalTime().Ticks.ToString(System.Globalization.CultureInfo.InvariantCulture) }) start.ArgumentList.Add(argument);
         var process = Process.Start(start) ?? throw new IOException("Could not start the external update helper.");
@@ -193,13 +195,27 @@ public static class PlatformHandoff
         catch { runtime.Dispose(); throw; }
     }
 
+    // QueryFullProcessImageName also works for a 32-bit updater and 64-bit Excel.
+    [System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode, SetLastError = true)]
+    private static extern bool QueryFullProcessImageName(Microsoft.Win32.SafeHandles.SafeProcessHandle process, uint flags,
+        System.Text.StringBuilder name, ref uint size);
+
+    private static string ExcelExecutable(Process parent)
+    {
+        var name = new System.Text.StringBuilder(32768);
+        uint size = (uint)name.Capacity;
+        if (!QueryFullProcessImageName(parent.SafeHandle, 0, name, ref size))
+            throw new IOException("Cannot identify Excel for restart.");
+        return name.ToString();
+    }
+
     internal static async Task WaitAndApply(string root, string id, int pid, long ticks)
     {
         var cache = Cache(root, id);
         PackageRules.RequireCachedExecutable(Environment.ProcessPath ?? throw new IOException("Cannot identify the restart helper."),
             PathIn(cache, "Nadabas.PackageUpdate.exe"));
         using var parent = Process.GetProcessById(pid);
-        var executable = parent.MainModule?.FileName;
+        var executable = ExcelExecutable(parent);
         if (parent.StartTime.ToUniversalTime().Ticks != ticks ||
             !string.Equals(Path.GetFileName(executable), "EXCEL.EXE", StringComparison.OrdinalIgnoreCase))
             throw new IOException("The original Excel process could not be identified.");

@@ -2,12 +2,15 @@
 ; by this package. The Framework XLL independently verifies the workbook on open.
 #define FrameworkPilot
 #define FrameworkVbaHandoff
-#if (PackageVersion == "6.2.13.1") || (PackageVersion == "6.2.14.1")
+#if (PackageVersion == "6.2.13.1") || (PackageVersion == "6.2.14.1") || defined(UpdateHelperHash)
   #define ExcelDistribution
 #endif
 #define Pilot013WorkbookHash "B51B3689F3391A6951DCB01533D93636BB9EC860FC6ECBE785C070E55EE6789A"
-#if PackageVersion == "6.2.14.1"
-  #define PilotWorkbookHash "ECF7EC366ED57DAD04B5B1B2A8BBD7FF1B8AED7ED8876A14A2545352DEB34A08"
+#define Pilot014WorkbookHash "ECF7EC366ED57DAD04B5B1B2A8BBD7FF1B8AED7ED8876A14A2545352DEB34A08"
+#if PackageVersion == "6.2.15.1"
+  #define PilotWorkbookHash "B7C2C0CF38EC66BFCF8220CE86DDB06D3870D6149DE7EA63A3281FED4756402F"
+#elif (PackageVersion == "6.2.14.1") || (PackageVersion == "6.2.14.2")
+  #define PilotWorkbookHash Pilot014WorkbookHash
 #else
   #define PilotWorkbookHash Pilot013WorkbookHash
 #endif
@@ -77,6 +80,9 @@ SignTool=nadabas_pilot
 SignedUninstaller=yes
 #endif
 [Files]
+#ifdef UpdateHelperHash
+Source: "{#PayloadDir}\Nadabas.PackageUpdate.exe"; DestDir: "{app}\updater"; Flags: ignoreversion
+#endif
 #ifdef ExcelDistribution
 Source: "..\..\LICENSE.md"; DestDir: "{app}"; Flags: ignoreversion
 #endif
@@ -167,11 +173,24 @@ begin
   CheckLocalPath(LoaderPath);
   InstalledDigest := GetSHA256OfFile(LoaderPath);
   InstalledBook := GetSHA256OfFile(Workbook);
-  if (CompareText(InstalledBook, PilotWorkbookHash) = 0) and (CompareText(InstalledDigest, Digest) = 0) then Exit;
+  if (CompareText(InstalledBook, PilotWorkbookHash) = 0) and (CompareText(InstalledDigest, Digest) = 0) then begin
+#ifdef UpdateHelperHash
+    CheckLocalPath(ExpandConstant('{app}\updater\Nadabas.PackageUpdate.exe'));
+    if CompareText(GetSHA256OfFile(ExpandConstant('{app}\updater\Nadabas.PackageUpdate.exe')), '{#UpdateHelperHash}') <> 0 then
+      RaiseException('The NADABAS update helper has changed. Contact IT support.');
+#endif
+    Exit;
+  end;
   ApprovedPrevious := AllowPreviousPilot and (CompareText(InstalledBook, '{#Pilot013WorkbookHash}') = 0) and
     ((CompareText(InstalledDigest, PreviousDigest) = 0) or
     (('{#PackageVersion}' <> '1.1.1') and (CompareText(InstalledDigest, Pilot112Digest) = 0)) or
-    (('{#PackageVersion}' = '6.2.14.1') and (CompareText(InstalledDigest, Pilot113Digest) = 0)));
+    (('{#PackageVersion}' <> '1.1.1') and ('{#PackageVersion}' <> '1.1.3') and (CompareText(InstalledDigest, Pilot113Digest) = 0)));
+#ifdef UpdateHelperHash
+  if AllowPreviousPilot and (CompareText(InstalledBook, '{#Pilot014WorkbookHash}') = 0) then begin
+    if InstallX86 then ApprovedPrevious := CompareText(InstalledDigest, '8B075CC4F48E63C6C9AB3625AA6AA6606E36C4F4C45919B566B20F364C6BED38') = 0
+    else ApprovedPrevious := CompareText(InstalledDigest, 'FF7AEDA38FB9D879E0419894DCCE9C9A2A7436F83762BB34633B66E7D0A65C0F') = 0;
+  end;
+#endif
   if not ApprovedPrevious then
     RaiseException('The installed NADABAS files have changed. Contact IT support before replacing them.');
 end;

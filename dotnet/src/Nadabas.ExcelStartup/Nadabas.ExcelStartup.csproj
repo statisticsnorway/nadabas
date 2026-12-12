@@ -18,6 +18,15 @@
     <EmbeddedResource Include="$(StartupManifest)" LogicalName="Nadabas.StartupManifest" />
     <Compile Include="../Nadabas.PackageUpdate/PublisherTrust.cs" Link="PublisherTrust.cs" />
   </ItemGroup>
+  <PropertyGroup Condition="'$(FrameworkWorkbook602015)' == 'true'">
+    <DefineConstants>$(DefineConstants);NADABAS_602015</DefineConstants>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(UpdateHelperHash)' != ''">
+    <DefineConstants>$(DefineConstants);NADABAS_EXCEL_UPDATES</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(UpdateHelperHash)' != ''">
+    <AssemblyMetadata Include="NadabasUpdateHelperSha256" Value="$(UpdateHelperHash)" />
+  </ItemGroup>
   <PropertyGroup Condition="'$(FrameworkWorkbook602014)' == 'true'">
     <DefineConstants>$(DefineConstants);NADABAS_602014</DefineConstants>
   </PropertyGroup>

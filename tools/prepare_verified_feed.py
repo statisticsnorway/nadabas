@@ -15,6 +15,7 @@ def main():
     parser.add_argument("--installer", type=Path, required=True)
     parser.add_argument("--tag", required=True)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--excel-package", action="store_true", help="Prepare the NADABAS for Excel update channel")
     args = parser.parse_args()
     repository = Path(__file__).resolve().parents[1]
     status = subprocess.check_output(
@@ -37,6 +38,7 @@ def main():
             str(repository / "dotnet/tools/Nadabas.FeedSigning"),
             "-c",
             "Release",
+            *(["-p:FrameworkPackageUpdater=true"] if args.excel_package else []),
             "--",
             "prepare-feed",
             str(args.feed_key.resolve(strict=True)),

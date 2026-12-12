@@ -3,7 +3,7 @@ param(
     [Parameter(Mandatory)][string]$Workbook,
     [Parameter(Mandatory)][string]$Compiler,
     [Parameter(Mandatory)][string]$Output,
-    [ValidateSet('1.1.1','1.1.3','6.2.13.1','6.2.14.1')][string]$PackageVersion = '6.2.14.1',
+    [ValidateSet('1.1.1','1.1.3','6.2.13.1','6.2.14.1','6.2.14.2','6.2.15.1')][string]$PackageVersion = '6.2.15.1',
     [string]$Pilot110Payload,
     [string]$Pilot113Payload,
     [string]$AllowedSigners,
@@ -13,10 +13,16 @@ $ErrorActionPreference = 'Stop'
 $repo = Split-Path $PSScriptRoot
 $publisher = 'A70F7882B2F9F5C6D23A22C8AEC70211854B9EAF'
 $digest = 'B51B3689F3391A6951DCB01533D93636BB9EC860FC6ECBE785C070E55EE6789A'
-$passwordFix = $PackageVersion -eq '6.2.14.1'
+$passwordFix = $PackageVersion -in @('6.2.14.1','6.2.14.2')
+$automatic = $PackageVersion -in @('6.2.14.2','6.2.15.1')
+$workbook015 = $PackageVersion -eq '6.2.15.1'
 $workbookVersion = if ($passwordFix) { '6.02.014' } else { '6.02.013' }
 if ($passwordFix) { $digest = 'ECF7EC366ED57DAD04B5B1B2A8BBD7FF1B8AED7ED8876A14A2545352DEB34A08' }
-$distribution = $PackageVersion -in @('6.2.13.1','6.2.14.1')
+if ($workbook015) {
+    $workbookVersion = '6.02.015'
+    $digest = 'B7C2C0CF38EC66BFCF8220CE86DDB06D3870D6149DE7EA63A3281FED4756402F'
+}
+$distribution = $automatic -or $PackageVersion -in @('6.2.13.1','6.2.14.1')
 if (($PackageVersion -eq '6.2.13.1') -and -not $Pilot113Payload) { $Pilot113Payload = Split-Path (Resolve-Path -LiteralPath $Workbook).Path }
 if ($Pilot113Payload -and $PackageVersion -ne '6.2.13.1') { throw 'Use the signed 1.1.3 payload for 6.2.13.1 only.' }
 if (($PackageVersion -eq '1.1.1') -ne [bool]$Pilot110Payload) {
@@ -45,15 +51,31 @@ Assert-Publisher $Workbook
 $outputDir = (New-Item -ItemType Directory -Path $Output).FullName
 $payload = (New-Item -ItemType Directory -Path (Join-Path $outputDir 'payload')).FullName
 $build = Join-Path $outputDir 'build'
+$timestamp = 'http://timestamp.globalsign.com/tsa/r45standard'
+$helperHash = ''
+if ($automatic) {
+    $helperProject = Join-Path $repo 'dotnet/src/Nadabas.PackageUpdate'
+    $helperOutput = Join-Path $build 'updater'
+    & dotnet publish $helperProject -c Release -r win-x86 --self-contained true -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -p:DebugType=None -p:FrameworkPackageUpdater=true -o $helperOutput
+    if ($LASTEXITCODE) { throw 'Building the independent update process failed.' }
+    $helper = Join-Path $payload 'Nadabas.PackageUpdate.exe'
+    Copy-Item (Join-Path $helperOutput 'Nadabas.PackageUpdate.exe') $helper
+    if ($SignTool) {
+        & $SignTool sign /sha1 $publisher /s My /fd SHA256 /tr $timestamp /td SHA256 $helper
+        if ($LASTEXITCODE) { throw 'Signing the update helper failed.' }
+        Assert-Publisher $helper -Timestamped
+    }
+    $helperHash = (Get-FileHash $helper).Hash
+}
 if (-not ($Pilot110Payload -or $Pilot113Payload)) {
-    & dotnet build (Join-Path $repo 'dotnet/src/Nadabas.ExcelStartup') -c Release -p:FrameworkVbaPrototype=true "-p:FrameworkWorkbook602014=$passwordFix" -p:RestoreLockedMode=true --artifacts-path $build
+    & dotnet build (Join-Path $repo 'dotnet/src/Nadabas.ExcelStartup') -c Release -p:FrameworkVbaPrototype=true "-p:FrameworkWorkbook602014=$passwordFix" "-p:FrameworkWorkbook602015=$workbook015" "-p:UpdateHelperHash=$helperHash" -p:RestoreLockedMode=true --artifacts-path $build
     if ($LASTEXITCODE) { throw 'Framework startup build failed.' }
 }
 $book = Join-Path $payload 'NADABAS.xlam'
 Copy-Item -LiteralPath $Workbook -Destination $book
 if ((Get-FileHash -LiteralPath $book).Hash -ne $digest) { throw 'Unexpected staged workbook.' }
 $options = @("/DPayloadDir=$payload", "/DPackageVersion=$PackageVersion")
-$timestamp = 'http://timestamp.globalsign.com/tsa/r45standard'
+if ($automatic) { $options += "/DUpdateHelperHash=$helperHash" }
 $pilot110Hashes = @{
     x86='E8BF70C4E0843FD97559FF7D42CC34B5C48D5146819694615A7825714BDD7E64'
     x64='73F02E427BE230E0D4FE1BCEFCB9400D66DF3BDB7A5123D7F48BF08C60B16A59'
@@ -87,7 +109,7 @@ $records = foreach ($variant in @('smoke','package')) {
     $dest = Join-Path $outputDir $variant
     $variantOptions = @("/DPackageOutput=$dest")
     if ($variant -eq 'smoke') { $variantOptions += @('/DSmokeTest', "/DSmokeRoot=$smokeRoot") }
-    $signedSetup = $SignTool -and $variant -eq 'package'
+    $signedSetup = $SignTool -and ($variant -eq 'package' -or $automatic)
     $prefix = if ($signedSetup) { '' } else { 'UNSIGNED-' }
     $product = if ($distribution) { 'NADABAS' } else { 'NADABAS-Framework' }
     $file = "${prefix}$product-$PackageVersion-Setup.exe"
@@ -104,7 +126,7 @@ $records = foreach ($variant in @('smoke','package')) {
     [pscustomobject]@{ variant=$variant; file=$installer; sha256=(Get-FileHash $installer).Hash; bytes=(Get-Item $installer).Length }
 }
 [ordered]@{ packageVersion=$PackageVersion; vbaVersion=$workbookVersion; workbookSha256=$digest
-    sourceCommit=$approvedRevision; compilerVersion=$compilerVersion
+    updateHelperSha256=$helperHash; sourceCommit=$approvedRevision; compilerVersion=$compilerVersion
     x86Sha256=(Get-FileHash -LiteralPath (Join-Path $payload 'x86.xll')).Hash
     x64Sha256=(Get-FileHash -LiteralPath (Join-Path $payload 'x64.xll')).Hash
     signed=[bool]$SignTool; smokeRoot=$smokeRoot; installers=@($records) } |

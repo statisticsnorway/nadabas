@@ -24,16 +24,27 @@ internal sealed class FrameworkUpdateNotifications : IDisposable
     };
     private readonly CancellationTokenSource lifetime = new();
     private readonly System.Windows.Forms.Timer timer = new() { Interval = 60000 };
+#if NADABAS_EXCEL_UPDATES
+    private readonly FrameworkPackageClient packages;
+    private bool restarting;
+#else
     private readonly Action openDownloadPage;
+#endif
     private Form? notice;
     private Label? message;
     private LinkLabel? link;
     private bool checking, manualRequested, disposed;
     private DateTime lastAttempt;
 
+#if NADABAS_EXCEL_UPDATES
+    internal FrameworkUpdateNotifications(string root)
+    {
+        packages = new FrameworkPackageClient(root);
+#else
     internal FrameworkUpdateNotifications(Action openDownloadPage)
     {
         this.openDownloadPage = openDownloadPage;
+#endif
         timer.Tick += (_, _) => Check(manual: false);
     }
 
@@ -55,6 +66,11 @@ internal sealed class FrameworkUpdateNotifications : IDisposable
         if (disposed) return;
         if (!manual)
         {
+#if NADABAS_EXCEL_UPDATES
+            if (checking || DateTime.UtcNow - lastAttempt < TimeSpan.FromHours(6)) return;
+            try { if (!Enabled()) return; }
+            catch (Exception e) when (SettingsError(e)) { return; }
+#else
             if (checking || (DateTime.Today - lastAttempt).TotalDays < 7) return;
             try
             {
@@ -62,6 +78,7 @@ internal sealed class FrameworkUpdateNotifications : IDisposable
                 if (int.TryParse(Setting(Updates, "LastCheckDay", "0"), out int day) && DateTime.Today.ToOADate() - day < 7) return;
             }
             catch (Exception e) when (SettingsError(e)) { return; }
+#endif
         }
         else
         {
@@ -70,12 +87,64 @@ internal sealed class FrameworkUpdateNotifications : IDisposable
         }
         if (checking) return;
         checking = true;
+#if NADABAS_EXCEL_UPDATES
+        lastAttempt = DateTime.UtcNow;
+        _ = CheckPackage(manual, lifetime.Token);
+#else
         lastAttempt = DateTime.Today;
         try { Registry.SetValue(Updates, "LastCheckDay", ((int)lastAttempt.ToOADate()).ToString()); }
         catch (Exception e) when (SettingsError(e)) { }
         _ = FetchAndNotify(lifetime.Token);
+#endif
     }
 
+#if NADABAS_EXCEL_UPDATES
+    private async Task CheckPackage(bool manual, CancellationToken token)
+    {
+        FrameworkDownloadStatus result;
+        try { result = await Task.Run(() => packages.Check(manual, token), token).ConfigureAwait(false); }
+        catch (Exception) when (token.IsCancellationRequested) { return; }
+        catch (Exception) { result = new FrameworkDownloadStatus { Status = "failed" }; }
+        if (token.IsCancellationRequested) return;
+        ExcelAsyncUtil.QueueAsMacro(() =>
+        {
+            checking = false;
+            bool requested = manualRequested;
+            manualRequested = false;
+            if (disposed || (!requested && result.Status != "ready") || (requested && notice == null)) return;
+            bool ready = result.Status == "ready";
+            string key = ready ? "ready" : result.Status switch
+            {
+                "up-to-date" => "current", "disabled" => "disabled", "checking" => "checking", _ => "unavailable"
+            };
+            Display(Text(key) + (ready && result.Version != null ? " (" + result.Version + ")" : ""), ready);
+        });
+    }
+
+    private async void Restart()
+    {
+        if (disposed || restarting) return;
+        restarting = true;
+        try
+        {
+            if (!packages.CanRestart()) { restarting = false; Display(Text("saveFirst"), true); return; }
+            await Task.Run(() => packages.PrepareRestart(lifetime.Token)).ConfigureAwait(false);
+            ExcelAsyncUtil.QueueAsMacro(() =>
+            {
+                restarting = false;
+                if (disposed) return;
+                if (!packages.CanRestart()) { Display(Text("saveFirst"), true); return; }
+                dynamic excel = ExcelDnaUtil.Application;
+                excel.DisplayAlerts = true;
+                excel.Quit();
+            });
+        }
+        catch (Exception)
+        {
+            if (!disposed) ExcelAsyncUtil.QueueAsMacro(() => { restarting = false; if (!disposed) Display(Text("restartFailed"), true); });
+        }
+    }
+#else
     private async Task FetchAndNotify(CancellationToken token)
     {
         try
@@ -114,6 +183,8 @@ internal sealed class FrameworkUpdateNotifications : IDisposable
         }
     }
 
+#endif
+
     private void Display(string body, bool available)
     {
         if (notice == null)
@@ -122,11 +193,16 @@ internal sealed class FrameworkUpdateNotifications : IDisposable
                 AutoSizeMode = AutoSizeMode.GrowAndShrink, FormBorderStyle = FormBorderStyle.FixedDialog, MaximizeBox = false, MinimizeBox = false };
             var panel = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoSize = true, Padding = new Padding(16) };
             message = new Label { AutoSize = true, MaximumSize = new System.Drawing.Size(380, 0) };
+#if NADABAS_EXCEL_UPDATES
+            link = new LinkLabel { AutoSize = true, Text = Text("restart") };
+            link.LinkClicked += (_, _) => ExcelAsyncUtil.QueueAsMacro(Restart);
+#else
             link = new LinkLabel { AutoSize = true, Text = Text("download") };
             link.LinkClicked += (_, _) => ExcelAsyncUtil.QueueAsMacro(() =>
             {
                 if (!disposed) openDownloadPage();
             });
+#endif
             var close = new Button { Text = "OK", AutoSize = true };
             close.Click += (_, _) => notice?.Close();
             notice.CancelButton = close;
@@ -155,6 +231,11 @@ internal sealed class FrameworkUpdateNotifications : IDisposable
             "current" => new[] { "No newer NADABAS version is published.", "Aucune version plus rÃ©cente de NADABAS nâ€™est publiÃ©e.", "NÃ£o existe uma versÃ£o mais recente do NADABAS publicada.", "Belum ada versi NADABAS yang lebih baru." }[index],
             "newer" => new[] { "A newer NADABAS version is available.", "Une nouvelle version de NADABAS est disponible.", "EstÃ¡ disponÃ­vel uma nova versÃ£o do NADABAS.", "Versi NADABAS yang lebih baru tersedia." }[index],
             "versions" => new[] { "Installed: {0}\nPublished: {1}", "Version installÃ©e : {0}\nVersion publiÃ©e : {1}", "VersÃ£o instalada: {0}\nVersÃ£o publicada: {1}", "Versi terpasang: {0}\nVersi yang diterbitkan: {1}" }[index],
+            "ready" => new[] { "The signed update is ready.", "La mise à jour signée est prête.", "A atualização assinada está pronta.", "Pembaruan bertanda tangan siap." }[index],
+            "restart" => new[] { "Restart Excel and update NADABAS", "Redémarrer Excel et mettre à jour NADABAS", "Reiniciar o Excel e atualizar o NADABAS", "Mulai ulang Excel dan perbarui NADABAS" }[index],
+            "saveFirst" => new[] { "Save your work and close other Excel sessions, then select restart.", "Enregistrez votre travail et fermez les autres sessions Excel avant de redémarrer.", "Salve seu trabalho e feche as outras sessões do Excel antes de reiniciar.", "Simpan pekerjaan dan tutup sesi Excel lain sebelum memulai ulang." }[index],
+            "restartFailed" => new[] { "Could not prepare the restart. Check the update again.", "Impossible de préparer le redémarrage. Vérifiez à nouveau la mise à jour.", "Não foi possível preparar o reinício. Verifique a atualização novamente.", "Gagal menyiapkan mulai ulang. Periksa pembaruan lagi." }[index],
+            "disabled" => new[] { "Updates are disabled by policy.", "Les mises à jour sont désactivées par la stratégie.", "As atualizações estão desativadas por política.", "Pembaruan dinonaktifkan oleh kebijakan." }[index],
             "download" => new[] { "Open the NADABAS download page", "Ouvrir la page de tÃ©lÃ©chargement NADABAS", "Abrir a pÃ¡gina de transferÃªncias do NADABAS", "Buka halaman unduhan NADABAS" }[index],
             _ => throw new ArgumentOutOfRangeException(nameof(key))
         };
