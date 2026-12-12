@@ -189,6 +189,17 @@ begin
   if AllowPreviousPilot and (CompareText(InstalledBook, '{#Pilot014WorkbookHash}') = 0) then begin
     if InstallX86 then ApprovedPrevious := CompareText(InstalledDigest, '8B075CC4F48E63C6C9AB3625AA6AA6606E36C4F4C45919B566B20F364C6BED38') = 0
     else ApprovedPrevious := CompareText(InstalledDigest, 'FF7AEDA38FB9D879E0419894DCCE9C9A2A7436F83762BB34633B66E7D0A65C0F') = 0;
+#if PackageVersion == "6.2.15.1"
+    if not ApprovedPrevious then begin
+      if InstallX86 then ApprovedPrevious := CompareText(InstalledDigest, 'C3F0598FAE6FAFD0728676036004D1571D5514097B501ABA3049F8D97E07599B') = 0
+      else ApprovedPrevious := CompareText(InstalledDigest, '301838D85ABD07DFC5C55D59304A3233CAE71FE287C32448F69BCF13456BC7D4') = 0;
+      if ApprovedPrevious then begin
+        CheckLocalPath(ExpandConstant('{app}\updater\Nadabas.PackageUpdate.exe'));
+        ApprovedPrevious := CompareText(GetSHA256OfFile(ExpandConstant('{app}\updater\Nadabas.PackageUpdate.exe')),
+          '4A6F4B3F82A5D12EC5BA344CA8C289BEF1DBC008A35578F3EBD76B5F8C663BBA') = 0;
+      end;
+    end;
+#endif
   end;
 #endif
   if not ApprovedPrevious then

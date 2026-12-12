@@ -4,7 +4,8 @@ param(
     [Parameter(Mandatory)][string]$LegacyWorkbook,
     [switch]$CheckInstalledExcel,
     [switch]$SimulateExcelState,
-    [string]$PreviousSignedPayload
+    [string]$PreviousSignedPayload,
+    [switch]$ExercisePackageUpdater
 )
 $ErrorActionPreference = 'Stop'
 $dir = (Resolve-Path -LiteralPath $BuildDirectory).Path
@@ -71,6 +72,10 @@ if ($record.packageVersion -in @('6.2.13.1','6.2.14.1','6.2.14.2','6.2.15.1')) {
     New-ItemProperty $uninstall DisplayVersion -Value '1.1.3' | Out-Null
     Copy-Item -LiteralPath (Join-Path $dir 'payload/x64.xll') -Destination (Join-Path $prior 'Nadabas.Startup.xll')
     Copy-Item -LiteralPath (Join-Path $dir 'payload/NADABAS.xlam') -Destination $prior
+    if ($record.updateHelperSha256) {
+        $oldTools = New-Item -ItemType Directory -Path (Join-Path $prior 'updater')
+        Copy-Item -LiteralPath (Join-Path $dir 'payload/Nadabas.PackageUpdate.exe') -Destination $oldTools.FullName
+    }
     [IO.File]::WriteAllText((Join-Path $prior 'excel-architecture.txt'), 'x64')
     $oldEntry = '/R "' + $prior + '\Nadabas.Startup.xll"'
     New-ItemProperty $options OPEN1 -Value $oldEntry | Out-Null
@@ -111,12 +116,30 @@ foreach ($arch in @('x86','x64')) {
     if ($PreviousSignedPayload) {
         Copy-Item -LiteralPath (Join-Path $PreviousSignedPayload 'NADABAS.xlam') -Destination (Join-Path $root 'NADABAS.xlam') -Force
         Copy-Item -LiteralPath (Join-Path $PreviousSignedPayload "$arch.xll") -Destination $xll -Force
+        $earlierHelper = Join-Path $PreviousSignedPayload 'Nadabas.PackageUpdate.exe'
+        $installedHelper = Join-Path $root 'updater/Nadabas.PackageUpdate.exe'
+        if (Test-Path -LiteralPath $earlierHelper) { Copy-Item -LiteralPath $earlierHelper -Destination $installedHelper -Force }
         [IO.File]::AppendAllText($xll, 'modified upgrade fixture')
         $changed = (Get-FileHash $xll).Hash
         Invoke-TestSetup $setup $first $false
         Check "$arch modified earlier pilot preserved" ((Get-FileHash $xll).Hash -eq $changed)
         Copy-Item -LiteralPath (Join-Path $PreviousSignedPayload "$arch.xll") -Destination $xll -Force
-        Invoke-TestSetup $setup $first $true
+        if ($ExercisePackageUpdater -and $arch -eq 'x64') {
+            $earlier = Get-Content -Raw -LiteralPath (Join-Path (Split-Path $PreviousSignedPayload) 'build-record.json') | ConvertFrom-Json
+            if (-not $earlier.signed -or -not $record.signed -or -not (Test-Path -LiteralPath $earlierHelper)) { throw 'Use two signed automatic-update packages.' }
+            Set-ItemProperty $uninstall DisplayVersion -Value $earlier.packageVersion
+            $job = & $installedHelper stage-for-excel $root $setup --smoke | ConvertFrom-Json
+            if ($LASTEXITCODE -or $job.Version -ne $record.packageVersion) { throw 'The earlier updater could not stage the signed test package.' }
+            $jobCache = Join-Path ($root + '-package-cache') $job.Id
+            $cachedHelper = Join-Path $jobCache 'Nadabas.PackageUpdate.exe'
+            $result = & $cachedHelper apply $jobCache | ConvertFrom-Json
+            if ($LASTEXITCODE -or $result.status -ne 'installed') { throw 'The signed cached updater did not complete Setup.' }
+            Check 'signed updater applied the newer package in the isolated installation' ((Get-ItemPropertyValue $uninstall DisplayVersion) -eq $record.packageVersion)
+            # The restart waiter normally clears this pointer after Apply succeeds.
+            Remove-Item -LiteralPath (Join-Path $root 'pending-platform-update')
+        } else {
+            Invoke-TestSetup $setup $first $true
+        }
         Check "$arch earlier signed pilot upgraded in place" ((Get-FileHash $xll).Hash -eq (Get-FileHash (Join-Path $dir "payload/$arch.xll")).Hash -and
             (Get-FileHash (Join-Path $root 'NADABAS.xlam')).Hash -eq $record.workbookSha256)
     }
