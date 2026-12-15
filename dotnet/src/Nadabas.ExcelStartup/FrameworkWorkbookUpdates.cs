@@ -68,7 +68,8 @@ namespace Nadabas.ExcelStartup
                     return new() { Status = "up-to-date" };
                 var bytes = await ReleaseTransport.ReadBounded(http, new Uri(WorkbookRelease.DirectoryUrl + "NADABAS.xlam"), release.Length, deadline.Token).ConfigureAwait(false);
                 UpdatePolicy.Read().RequireAllowed(manual, release.Version);
-                store.Stage(receipt, bytes, PublisherTrust.Verify);
+                var verifier = new FrameworkPackageClient(root);
+                store.Stage(receipt, bytes, path => verifier.VerifyWorkbookPublisher(path, deadline.Token));
                 var pending = store.Status().pending;
                 return pending == "" ? new() { Status = "up-to-date" } : new() { Status = "ready", Version = pending };
             }

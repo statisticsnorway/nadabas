@@ -9,7 +9,7 @@ namespace Nadabas.PackageUpdate;
 // A dedicated prerelease tag keeps this pilot independent of the public Latest appcast.
 internal sealed class WorkbookRelease
 {
-    internal const string Tag = "compact-workbook-pilot-01";
+    internal const string Tag = "compact-workbook-pilot-02";
     internal const string DirectoryUrl = "https://github.com/statisticsnorway/nadabas/releases/download/" + Tag + "/";
     internal const string Receipt = "workbook-v1.txt";
     internal const int MaxBytes = 16 * 1024 * 1024;

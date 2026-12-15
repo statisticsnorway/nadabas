@@ -2,7 +2,7 @@
 ; by this package. The Framework XLL independently verifies the workbook on open.
 #define FrameworkPilot
 #define FrameworkVbaHandoff
-#if PackageVersion == "6.2.14.3"
+#if PackageVersion == "6.2.14.4"
   #define CompactPilot
 #endif
 #if (PackageVersion == "6.2.13.1") || (PackageVersion == "6.2.14.1") || defined(UpdateHelperHash)

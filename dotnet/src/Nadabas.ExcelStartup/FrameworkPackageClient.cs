@@ -33,6 +33,20 @@ internal sealed class FrameworkPackageClient
 #endif
     }
 
+#if NADABAS_COMPACT
+    internal void VerifyWorkbookPublisher(string path, CancellationToken token)
+    {
+        try { Nadabas.PackageUpdate.PublisherTrust.Verify(path); }
+        catch (IOException) when (Environment.Is64BitOperatingSystem && !Environment.Is64BitProcess)
+        {
+            // Office signature providers can differ between registry views. The native
+            // Windows helper must independently validate the same leased file and signer.
+            if (Run("verify-workbook", " \"" + path + "\"", token).Trim() != "publisher-verified")
+                throw new IOException("Windows could not verify the workbook publisher.");
+        }
+    }
+#endif
+
     internal bool CanRestart()
     {
         var processes = Process.GetProcessesByName("EXCEL");
@@ -71,12 +85,15 @@ internal sealed class FrameworkPackageClient
         };
         using var child = Process.Start(start) ?? throw new IOException("Could not start the updater.");
 #if NADABAS_COMPACT
-        var acknowledgement = child.StandardOutput.ReadLineAsync();
-        if (acknowledgement.Wait(10000, token) && acknowledgement.Result == "restart-helper-ready")
-            return acknowledgement.Result;
-        if (!child.HasExited) child.Kill();
-        throw new IOException("Excel restart was not acknowledged.");
-#else
+        if (command == "prepare-excel-restart")
+        {
+            var acknowledgement = child.StandardOutput.ReadLineAsync();
+            if (acknowledgement.Wait(10000, token) && acknowledgement.Result == "restart-helper-ready")
+                return acknowledgement.Result;
+            if (!child.HasExited) child.Kill();
+            throw new IOException("Excel restart was not acknowledged.");
+        }
+#endif
         var output = child.StandardOutput.ReadToEndAsync();
         var errors = child.StandardError.ReadToEndAsync();
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
@@ -92,7 +109,6 @@ internal sealed class FrameworkPackageClient
         {
             if (!child.HasExited) child.Kill();
         }
-#endif
     }
 }
 #endif

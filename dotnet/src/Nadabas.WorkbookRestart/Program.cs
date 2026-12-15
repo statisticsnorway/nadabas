@@ -11,6 +11,13 @@ internal static class Program
     {
         try
         {
+            if (args.Length == 3 && args[0] == "verify-workbook")
+            {
+                using var lease = File.OpenRead(args[2]);
+                Nadabas.PackageUpdate.PublisherTrust.Verify(args[2]);
+                Console.WriteLine("publisher-verified");
+                return 0;
+            }
             if (args.Length == 1 && args[0] == "restore")
             {
                 if (ExcelOpen()) throw new IOException("Save your work and close every Excel window before restoring NADABAS.");

@@ -3,7 +3,7 @@ param(
     [Parameter(Mandatory)][string]$Workbook,
     [Parameter(Mandatory)][string]$Compiler,
     [Parameter(Mandatory)][string]$Output,
-    [ValidateSet('1.1.1','1.1.3','6.2.13.1','6.2.14.1','6.2.14.2','6.2.14.3','6.2.15.1')][string]$PackageVersion = '6.2.15.1',
+    [ValidateSet('1.1.1','1.1.3','6.2.13.1','6.2.14.1','6.2.14.2','6.2.14.4','6.2.15.1')][string]$PackageVersion = '6.2.15.1',
     [string]$Pilot110Payload,
     [string]$Pilot113Payload,
     [string]$AllowedSigners,
@@ -13,8 +13,8 @@ $ErrorActionPreference = 'Stop'
 $repo = Split-Path $PSScriptRoot
 $publisher = 'A70F7882B2F9F5C6D23A22C8AEC70211854B9EAF'
 $digest = 'B51B3689F3391A6951DCB01533D93636BB9EC860FC6ECBE785C070E55EE6789A'
-$compact = $PackageVersion -eq '6.2.14.3'
-$passwordFix = $PackageVersion -in @('6.2.14.1','6.2.14.2','6.2.14.3')
+$compact = $PackageVersion -eq '6.2.14.4'
+$passwordFix = $PackageVersion -in @('6.2.14.1','6.2.14.2','6.2.14.4')
 $automatic = $compact -or $PackageVersion -in @('6.2.14.2','6.2.15.1')
 $workbook015 = $PackageVersion -eq '6.2.15.1'
 $workbookVersion = if ($passwordFix) { '6.02.014' } else { '6.02.013' }
