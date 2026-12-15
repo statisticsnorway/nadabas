@@ -12,7 +12,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--allowed-signers", type=Path, required=True)
     parser.add_argument("--feed-key", type=Path, required=True)
-    parser.add_argument("--installer", type=Path, required=True)
+    payload = parser.add_mutually_exclusive_group(required=True)
+    payload.add_argument("--installer", type=Path)
+    payload.add_argument("--pilot-workbook", type=Path)
     parser.add_argument("--tag", required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument(
@@ -44,9 +46,9 @@ def main():
             "Release",
             *(["-p:FrameworkPackageUpdater=true"] if args.excel_package else []),
             "--",
-            "prepare-feed",
+            "prepare-workbook" if args.pilot_workbook else "prepare-feed",
             str(args.feed_key.resolve(strict=True)),
-            str(args.installer.resolve(strict=True)),
+            str((args.pilot_workbook or args.installer).resolve(strict=True)),
             args.tag,
             str(output),
         ],

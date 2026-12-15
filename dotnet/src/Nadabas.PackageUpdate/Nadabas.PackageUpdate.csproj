@@ -10,6 +10,7 @@
     <DefineConstants>$(DefineConstants);NADABAS_EXCEL_PACKAGE</DefineConstants>
   </PropertyGroup>
   <ItemGroup><InternalsVisibleTo Include="Nadabas.Setup.Tests" /></ItemGroup>
+  <ItemGroup><Compile Include="../Shared/ReleaseTransport.cs;../Shared/ReleaseKeys.cs;../Shared/PackageVersion.cs" /></ItemGroup>
   <ItemGroup><Compile Include="../Shared/RuntimeChildProcess.cs" Link="RuntimeChildProcess.cs" /></ItemGroup>
   <ItemGroup><InternalsVisibleTo Include="Nadabas.FeedSigning" /></ItemGroup>
   <ItemGroup>

@@ -2,6 +2,9 @@
 ; by this package. The Framework XLL independently verifies the workbook on open.
 #define FrameworkPilot
 #define FrameworkVbaHandoff
+#if PackageVersion == "6.2.14.3"
+  #define CompactPilot
+#endif
 #if (PackageVersion == "6.2.13.1") || (PackageVersion == "6.2.14.1") || defined(UpdateHelperHash)
   #define ExcelDistribution
 #endif
@@ -9,7 +12,7 @@
 #define Pilot014WorkbookHash "ECF7EC366ED57DAD04B5B1B2A8BBD7FF1B8AED7ED8876A14A2545352DEB34A08"
 #if PackageVersion == "6.2.15.1"
   #define PilotWorkbookHash "B7C2C0CF38EC66BFCF8220CE86DDB06D3870D6149DE7EA63A3281FED4756402F"
-#elif (PackageVersion == "6.2.14.1") || (PackageVersion == "6.2.14.2")
+#elif (PackageVersion == "6.2.14.1") || (PackageVersion == "6.2.14.2") || defined(CompactPilot)
   #define PilotWorkbookHash Pilot014WorkbookHash
 #else
   #define PilotWorkbookHash Pilot013WorkbookHash
@@ -91,7 +94,14 @@ Source: "{#PayloadDir}\x64.xll"; DestName: "Nadabas.Startup.xll"; DestDir: "{app
 Source: "{#PayloadDir}\NADABAS.xlam"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#PayloadDir}\x86.txt"; DestDir: "{app}"; DestName: "excel-architecture.txt"; Check: InstallX86; Flags: ignoreversion
 Source: "{#PayloadDir}\x64.txt"; DestDir: "{app}"; DestName: "excel-architecture.txt"; Check: InstallX64; Flags: ignoreversion
+#if defined(CompactPilot) && !defined(SmokeTest)
+[Icons]
+Name: "{userprograms}\NADABAS\Restore NADABAS"; Filename: "{app}\updater\Nadabas.PackageUpdate.exe"; Parameters: "restore"
+#endif
 [UninstallDelete]
+#ifdef CompactPilot
+Type: files; Name: "{app}\workbook-restore.request"
+#endif
 Type: files; Name: "{app}\legacy-migration.required"
 #ifdef UpdateHelperHash
 Type: files; Name: "{app}\download.lock"
@@ -198,7 +208,7 @@ begin
   if AllowPreviousPilot and (CompareText(InstalledBook, '{#Pilot014WorkbookHash}') = 0) then begin
     if InstallX86 then ApprovedPrevious := CompareText(InstalledDigest, '8B075CC4F48E63C6C9AB3625AA6AA6606E36C4F4C45919B566B20F364C6BED38') = 0
     else ApprovedPrevious := CompareText(InstalledDigest, 'FF7AEDA38FB9D879E0419894DCCE9C9A2A7436F83762BB34633B66E7D0A65C0F') = 0;
-#if PackageVersion == "6.2.15.1"
+#if (PackageVersion == "6.2.15.1") || defined(CompactPilot)
     if not ApprovedPrevious then begin
       if InstallX86 then ApprovedPrevious := CompareText(InstalledDigest, '8EA750B901F6467DC9241A7B39E03B535614A0A20AE1459184A2C80504ED1F39') = 0
       else ApprovedPrevious := CompareText(InstalledDigest, '3563D78E82F9B2314AA6893F3A3D8C0E4358A0C02BEA0E95E58FF60B5CC34911') = 0;
@@ -317,9 +327,24 @@ begin
 end;
 
 procedure CurUninstallStepChanged(CurStep: TUninstallStep);
+#ifdef CompactPilot
+var Cache, Archive: String; N: Integer;
+#endif
 begin
   if CurStep <> usUninstall then Exit;
   if not ExcelClosed then RaiseException('Close Excel before uninstalling.');
+#ifdef CompactPilot
+  Cache := ExpandConstant('{app}\workbook-updates');
+  if DirExists(Cache) then begin
+    CheckLocalPath(Cache);
+    N := 0;
+    repeat
+      N := N + 1;
+      Archive := ExpandConstant('{app}') + '-retained-workbooks-' + IntToStr(N);
+    until FileAttributes(Archive) = $FFFFFFFF;
+    if not RenameFile(Cache, Archive) then RaiseException('Close Excel before uninstalling NADABAS.');
+  end;
+#endif
   RestoreLegacy;
   RemoveExactRegistration(LoaderPath);
 end;

@@ -115,7 +115,7 @@ internal sealed class FrameworkUpdateNotifications : IDisposable
             bool ready = result.Status == "ready";
             string key = ready ? "ready" : result.Status switch
             {
-                "up-to-date" => "current", "disabled" => "disabled", "checking" => "checking", _ => "unavailable"
+                "paused" => "paused", "blocked" => "blocked", "up-to-date" => "current", "disabled" => "disabled", "checking" => "checking", _ => "unavailable"
             };
             Display(Text(key) + (ready && result.Version != null ? " (" + result.Version + ")" : ""), ready);
         });
@@ -231,6 +231,8 @@ internal sealed class FrameworkUpdateNotifications : IDisposable
             "current" => new[] { "No newer NADABAS version is published.", "Aucune version plus r√©cente de NADABAS n‚Äôest publi√©e.", "N√£o existe uma vers√£o mais recente do NADABAS publicada.", "Belum ada versi NADABAS yang lebih baru." }[index],
             "newer" => new[] { "A newer NADABAS version is available.", "Une nouvelle version de NADABAS est disponible.", "Est√° dispon√≠vel uma nova vers√£o do NADABAS.", "Versi NADABAS yang lebih baru tersedia." }[index],
             "versions" => new[] { "Installed: {0}\nPublished: {1}", "Version install√©e : {0}\nVersion publi√©e : {1}", "Vers√£o instalada: {0}\nVers√£o publicada: {1}", "Versi terpasang: {0}\nVersi yang diterbitkan: {1}" }[index],
+            "paused" => new[] { "Pilot updates are paused after recovery.", "Les mises ‡ jour pilotes sont suspendues aprËs la restauration.", "As atualizaÁıes piloto est„o pausadas apÛs a recuperaÁ„o.", "Pembaruan pilot dijeda setelah pemulihan." }[index],
+            "blocked" => new[] { "The previous version was retained after an unsuccessful update.", "La version prÈcÈdente a ÈtÈ conservÈe aprËs un Èchec de mise ‡ jour.", "A vers„o anterior foi mantida apÛs uma falha na atualizaÁ„o.", "Versi sebelumnya dipertahankan setelah pembaruan gagal." }[index],
             "ready" => new[] { "The signed update is ready.", "La mise √† jour sign√©e est pr√™te.", "A atualiza√ß√£o assinada est√° pronta.", "Pembaruan bertanda tangan siap." }[index],
             "restart" => new[] { "Restart Excel and update NADABAS", "Red√©marrer Excel et mettre √† jour NADABAS", "Reiniciar o Excel e atualizar o NADABAS", "Mulai ulang Excel dan perbarui NADABAS" }[index],
             "saveFirst" => new[] { "Save your work and close other Excel sessions, then select restart.", "Enregistrez votre travail et fermez les autres sessions Excel avant de red√©marrer.", "Salve seu trabalho e feche as outras sess√µes do Excel antes de reiniciar.", "Simpan pekerjaan dan tutup sesi Excel lain sebelum memulai ulang." }[index],

@@ -23,10 +23,14 @@ internal sealed class FrameworkPackageClient
 
     internal FrameworkDownloadStatus Check(bool manual, CancellationToken token)
     {
+#if NADABAS_COMPACT
+        return FrameworkWorkbookUpdates.Check(root, manual, token).GetAwaiter().GetResult();
+#else
         string output = Run("check-download", manual ? " --manual" : "", token);
         using var content = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(output));
         return (FrameworkDownloadStatus?)new DataContractJsonSerializer(typeof(FrameworkDownloadStatus)).ReadObject(content)
             ?? throw new IOException("Missing update status.");
+#endif
     }
 
     internal bool CanRestart()
@@ -66,6 +70,13 @@ internal sealed class FrameworkPackageClient
             UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true
         };
         using var child = Process.Start(start) ?? throw new IOException("Could not start the updater.");
+#if NADABAS_COMPACT
+        var acknowledgement = child.StandardOutput.ReadLineAsync();
+        if (acknowledgement.Wait(10000, token) && acknowledgement.Result == "restart-helper-ready")
+            return acknowledgement.Result;
+        if (!child.HasExited) child.Kill();
+        throw new IOException("Excel restart was not acknowledged.");
+#else
         var output = child.StandardOutput.ReadToEndAsync();
         var errors = child.StandardError.ReadToEndAsync();
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
@@ -81,6 +92,7 @@ internal sealed class FrameworkPackageClient
         {
             if (!child.HasExited) child.Kill();
         }
+#endif
     }
 }
 #endif

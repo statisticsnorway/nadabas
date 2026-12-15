@@ -1,5 +1,7 @@
 using Microsoft.Win32;
+#if !NETFRAMEWORK
 using System.Runtime.Versioning;
+#endif
 
 namespace Nadabas.PackageUpdate;
 
@@ -12,7 +14,9 @@ internal sealed record UpdatePolicy(bool Enabled, bool Automatic, string? Pinned
             throw new IOException("This version is not permitted by the IT version pin.");
     }
 
+#if !NETFRAMEWORK
     [SupportedOSPlatform("windows")]
+#endif
     internal static UpdatePolicy Read()
     {
         using var machine = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
@@ -26,7 +30,7 @@ internal sealed record UpdatePolicy(bool Enabled, bool Automatic, string? Pinned
         var rawPin = policy?.GetValue("PinnedVersion");
         if (rawPin is not null && rawPin is not string) throw new IOException("Invalid IT version pin.");
         var pin = rawPin as string;
-        if (!string.IsNullOrEmpty(pin)) _ = PackageRules.Normalize(pin);
+        if (pin is { Length: > 0 }) _ = PackageRules.Normalize(pin);
         return new(Flag(policy, "Enabled", true), Flag(policy, "Automatic", true) && Flag(user, "Automatic", true),
             string.IsNullOrEmpty(pin) ? null : pin);
     }

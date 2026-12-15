@@ -1,4 +1,3 @@
-using System.Net;
 using System.Text;
 using System.Xml;
 using System.Xml.Linq;
@@ -10,20 +9,7 @@ namespace Nadabas.PackageUpdate;
 internal sealed record UpdateChannel(string Feed, string PublicKey,
     string[]? AdditionalPublicKeys = null, string[]? RevokedPublicKeys = null)
 {
-    internal string[] TrustedKeys()
-    {
-        var configured = new[] { PublicKey }.Concat(AdditionalPublicKeys ?? []).ToArray();
-        var revoked = RevokedPublicKeys ?? [];
-        foreach (var key in configured.Concat(revoked))
-        {
-            var bytes = Convert.FromBase64String(key);
-            if (bytes.Length != 32 || Convert.ToBase64String(bytes) != key)
-                throw new IOException("Invalid update verification key.");
-        }
-        var trusted = configured.Except(revoked, StringComparer.Ordinal).Distinct(StringComparer.Ordinal).ToArray();
-        if (trusted.Length == 0) throw new IOException("No trusted update verification keys.");
-        return trusted;
-    }
+    internal string[] TrustedKeys() => ReleaseKeys.Trusted(PublicKey, AdditionalPublicKeys, RevokedPublicKeys);
 
     internal bool Verify(string signature, byte[] content) => TrustedKeys().Any(key =>
         new Ed25519Checker(SecurityMode.Strict, key).VerifySignature(signature, content) == ValidationResult.Valid);
@@ -43,47 +29,12 @@ internal sealed class SignedFeed(HttpClient http, UpdateChannel channel)
 {
     internal const int MaximumPackageBytes = 128 * 1024 * 1024;
     internal const int MaximumFeedBytes = 1024 * 1024;
-    private const string Repository = "/statisticsnorway/nadabas/releases/";
     private static readonly XNamespace Sparkle = "http://www.andymatuschak.org/xml-namespaces/sparkle";
 
-    internal static void RequireUrl(Uri url, bool redirect = false)
-    {
-        if (url.Scheme != "https" || !url.IsDefaultPort || url.UserInfo.Length != 0 || url.Fragment.Length != 0)
-            throw new IOException("Updates require an approved HTTPS URL.");
-        if (url.Host == "github.com" && url.AbsolutePath.StartsWith(Repository, StringComparison.Ordinal) &&
-            (url.AbsolutePath.StartsWith(Repository + "download/", StringComparison.Ordinal) ||
-             url.AbsolutePath.StartsWith(Repository + "latest/download/", StringComparison.Ordinal))) return;
-        if (redirect && url.Host == "release-assets.githubusercontent.com") return;
-        throw new IOException("Update URL is outside the approved release repository.");
-    }
+    internal static void RequireUrl(Uri url, bool redirect = false) => ReleaseTransport.RequireUrl(url, redirect);
 
-    internal async Task<byte[]> ReadBounded(Uri url, int limit, CancellationToken cancellation)
-    {
-        RequireUrl(url);
-        for (var redirect = 0; redirect <= 5; redirect++)
-        {
-            RequireUrl(url, redirect > 0);
-            using var response = await http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, cancellation).ConfigureAwait(false);
-            if (response.StatusCode is HttpStatusCode.Moved or HttpStatusCode.Redirect or HttpStatusCode.RedirectMethod or HttpStatusCode.TemporaryRedirect or HttpStatusCode.PermanentRedirect)
-            {
-                url = new Uri(url, response.Headers.Location ?? throw new IOException("Redirect lacks a destination."));
-                continue;
-            }
-            response.EnsureSuccessStatusCode();
-            if (response.Content.Headers.ContentLength > limit) throw new IOException("Update response is too large.");
-            await using var input = await response.Content.ReadAsStreamAsync(cancellation).ConfigureAwait(false);
-            using var output = new MemoryStream();
-            var buffer = new byte[65536];
-            int count;
-            while ((count = await input.ReadAsync(buffer, cancellation).ConfigureAwait(false)) != 0)
-            {
-                if (output.Length + count > limit) throw new IOException("Update response exceeded its size limit.");
-                output.Write(buffer, 0, count);
-            }
-            return output.ToArray();
-        }
-        throw new IOException("Too many update redirects.");
-    }
+    internal Task<byte[]> ReadBounded(Uri url, int limit, CancellationToken cancellation) =>
+        ReleaseTransport.ReadBounded(http, url, limit, cancellation);
 
     internal async Task<FeedRelease?> Discover(string current, string? pin, CancellationToken cancellation)
     {

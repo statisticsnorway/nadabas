@@ -3,7 +3,7 @@ param(
     [Parameter(Mandatory)][string]$Workbook,
     [Parameter(Mandatory)][string]$Compiler,
     [Parameter(Mandatory)][string]$Output,
-    [ValidateSet('1.1.1','1.1.3','6.2.13.1','6.2.14.1','6.2.14.2','6.2.15.1')][string]$PackageVersion = '6.2.15.1',
+    [ValidateSet('1.1.1','1.1.3','6.2.13.1','6.2.14.1','6.2.14.2','6.2.14.3','6.2.15.1')][string]$PackageVersion = '6.2.15.1',
     [string]$Pilot110Payload,
     [string]$Pilot113Payload,
     [string]$AllowedSigners,
@@ -13,8 +13,9 @@ $ErrorActionPreference = 'Stop'
 $repo = Split-Path $PSScriptRoot
 $publisher = 'A70F7882B2F9F5C6D23A22C8AEC70211854B9EAF'
 $digest = 'B51B3689F3391A6951DCB01533D93636BB9EC860FC6ECBE785C070E55EE6789A'
-$passwordFix = $PackageVersion -in @('6.2.14.1','6.2.14.2')
-$automatic = $PackageVersion -in @('6.2.14.2','6.2.15.1')
+$compact = $PackageVersion -eq '6.2.14.3'
+$passwordFix = $PackageVersion -in @('6.2.14.1','6.2.14.2','6.2.14.3')
+$automatic = $compact -or $PackageVersion -in @('6.2.14.2','6.2.15.1')
 $workbook015 = $PackageVersion -eq '6.2.15.1'
 $workbookVersion = if ($passwordFix) { '6.02.014' } else { '6.02.013' }
 if ($passwordFix) { $digest = 'ECF7EC366ED57DAD04B5B1B2A8BBD7FF1B8AED7ED8876A14A2545352DEB34A08' }
@@ -56,10 +57,15 @@ $helperHash = ''
 if ($automatic) {
     $helperProject = Join-Path $repo 'dotnet/src/Nadabas.PackageUpdate'
     $helperOutput = Join-Path $build 'updater'
-    & dotnet publish $helperProject -c Release -r win-x86 --self-contained true -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -p:DebugType=None -p:FrameworkPackageUpdater=true -o $helperOutput
+    if ($compact) {
+        & dotnet build (Join-Path $repo 'dotnet/src/Nadabas.WorkbookRestart') -c Release -p:RestoreLockedMode=true -o $helperOutput
+    } else {
+        & dotnet publish $helperProject -c Release -r win-x86 --self-contained true -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -p:DebugType=None -p:FrameworkPackageUpdater=true -o $helperOutput
+    }
     if ($LASTEXITCODE) { throw 'Building the independent update process failed.' }
     $helper = Join-Path $payload 'Nadabas.PackageUpdate.exe'
-    Copy-Item (Join-Path $helperOutput 'Nadabas.PackageUpdate.exe') $helper
+    $helperFile = if ($compact) { 'Nadabas.WorkbookRestart.exe' } else { 'Nadabas.PackageUpdate.exe' }
+    Copy-Item (Join-Path $helperOutput $helperFile) $helper
     if ($SignTool) {
         & $SignTool sign /sha1 $publisher /s My /fd SHA256 /tr $timestamp /td SHA256 $helper
         if ($LASTEXITCODE) { throw 'Signing the update helper failed.' }
@@ -68,7 +74,7 @@ if ($automatic) {
     $helperHash = (Get-FileHash $helper).Hash
 }
 if (-not ($Pilot110Payload -or $Pilot113Payload)) {
-    & dotnet build (Join-Path $repo 'dotnet/src/Nadabas.ExcelStartup') -c Release -p:FrameworkVbaPrototype=true "-p:FrameworkWorkbook602014=$passwordFix" "-p:FrameworkWorkbook602015=$workbook015" "-p:UpdateHelperHash=$helperHash" -p:RestoreLockedMode=true --artifacts-path $build
+    & dotnet build (Join-Path $repo 'dotnet/src/Nadabas.ExcelStartup') -c Release -p:FrameworkVbaPrototype=true "-p:FrameworkWorkbook602014=$passwordFix" "-p:FrameworkWorkbook602015=$workbook015" "-p:UpdateHelperHash=$helperHash" "-p:CompactWorkbookPilot=$compact" -p:RestoreLockedMode=true --artifacts-path $build
     if ($LASTEXITCODE) { throw 'Framework startup build failed.' }
 }
 $book = Join-Path $payload 'NADABAS.xlam'

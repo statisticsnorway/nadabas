@@ -59,11 +59,23 @@ begin
 end;
 
 function NextButtonClick(CurPageID: Integer): Boolean;
+#ifdef CompactPilot
+var Release: Cardinal; Code: Integer;
+#endif
 begin
   // Silent Setup must reach PrepareToInstall, which returns an actionable error
   // for missing language/runtime prerequisites without an interactive dialog.
   if WizardSilent then begin Result := True; Exit; end;
   Result := True;
+  #ifdef CompactPilot
+  if (CurPageID = LanguagePage.ID) and
+    (not RegQueryDWordValue(HKLM32, 'SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full', 'Release', Release) or (Release < 528040)) then begin
+    if MsgBox('NADABAS needs Microsoft .NET Framework 4.8. Open the Microsoft download page? Once it is installed, select Next again. Your IT team may need to install it.',
+        mbConfirmation, MB_YESNO) = IDYES then
+      ShellExecAsOriginalUser('open', 'https://dotnet.microsoft.com/en-us/download/dotnet-framework/net48', '', '', SW_SHOWNORMAL, ewNoWait, Code);
+    Result := False; Exit;
+  end;
+  #endif
   #ifndef FrameworkPilot
   Result := RuntimePageCanContinue(CurPageID);
   if not Result then Exit;

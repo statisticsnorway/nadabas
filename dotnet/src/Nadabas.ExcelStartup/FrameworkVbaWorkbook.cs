@@ -18,6 +18,45 @@ internal sealed class FrameworkVbaWorkbook : IDisposable
 
     private readonly FileStream lease;
     internal string Path { get; }
+    internal string SelectedVersion { get; private set; } = Version;
+#if NADABAS_COMPACT
+    private Nadabas.PackageUpdate.WorkbookPilotStore? store;
+    private FileStream? session;
+
+    internal void Started() => store!.Started(SelectedVersion);
+    internal void Failed() => store?.Failed(SelectedVersion);
+
+    internal static FrameworkVbaWorkbook Select(string root)
+    {
+        var store = new Nadabas.PackageUpdate.WorkbookPilotStore(root, Version, FrameworkWorkbookUpdates.TrustedKeys());
+        var restore = Nadabas.PackageUpdate.WorkbookPilotStore.Plain(System.IO.Path.Combine(root, "workbook-restore.request"));
+        if (File.Exists(restore)) { store.Restore(); File.Delete(restore); }
+        for (int attempt = 0; attempt < 3; attempt++)
+        {
+            var selection = store.Begin(FrameworkWorkbookUpdates.MayActivate);
+            try
+            {
+                FrameworkVbaWorkbook book;
+                if (selection.version == Version) book = Verify(root);
+                else
+                {
+                    var file = store.VerifySlot(selection.version, out _);
+                    book = new FrameworkVbaWorkbook(file.Name, file) { SelectedVersion = selection.version };
+                }
+                book.session = selection.session;
+                book.store = store;
+                return book;
+            }
+            catch
+            {
+                selection.session.Dispose();
+                if (selection.version == Version) throw;
+                store.Failed(selection.version);
+            }
+        }
+        throw new IOException("Could not recover the installed workbook.");
+    }
+#endif
 
     private FrameworkVbaWorkbook(string path, FileStream lease)
     {
@@ -45,5 +84,11 @@ internal sealed class FrameworkVbaWorkbook : IDisposable
         }
     }
 
-    public void Dispose() => lease.Dispose();
+    public void Dispose()
+    {
+        lease.Dispose();
+#if NADABAS_COMPACT
+        session?.Dispose();
+#endif
+    }
 }

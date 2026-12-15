@@ -1,5 +1,8 @@
 # Automatic downloads and Excel restart candidate (0.9.0)
 
+For the compact Excel installer and its separate workbook-only pilot channel,
+see [Two-PC workbook update and recovery pilot](COMPACT-WORKBOOK-PILOT.md).
+
 The agreed repository is `statisticsnorway/nadabas`. The signed updater embeds
 the HTTPS appcast URL and Ed25519 trust keys in `update-channel.json` as a resource.
 It does not accept feed addresses or verification keys from command-line arguments,

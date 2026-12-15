@@ -49,7 +49,7 @@ New-Item -ItemType Directory -Path $profile -Force | Out-Null
 New-Item -Path $options -Force | Out-Null
 New-ItemProperty $options OPEN -Value 'unrelated.xll' | Out-Null
 $remove = Join-Path $root 'unins000.exe'
-if ($record.packageVersion -in @('6.2.13.1','6.2.14.1','6.2.14.2','6.2.15.1')) {
+if ($record.packageVersion -in @('6.2.13.1','6.2.14.1','6.2.14.2','6.2.14.3','6.2.15.1')) {
     $public = @($record.installers | Where-Object variant -eq 'package')[0]
     $metadata = (Get-Item -LiteralPath $public.file).VersionInfo
     Check 'public product name, version and installer filename' (
@@ -102,7 +102,7 @@ if ($CheckInstalledExcel) {
 foreach ($arch in @('x86','x64')) {
     $first = @("/TESTEXCELARCH=$arch", '/NADABASLANG=4')
     Invoke-TestSetup $setup $first $true
-    if ($record.packageVersion -in @('6.2.13.1','6.2.14.1','6.2.14.2','6.2.15.1')) {
+    if ($record.packageVersion -in @('6.2.13.1','6.2.14.1','6.2.14.2','6.2.14.3','6.2.15.1')) {
         Check "$arch new install uses new directory, retains license and reports the package version" (
             (Get-ItemPropertyValue $uninstall InstallLocation).TrimEnd('\') -eq $root -and
             (Get-ItemPropertyValue $uninstall DisplayVersion) -ceq $record.packageVersion -and

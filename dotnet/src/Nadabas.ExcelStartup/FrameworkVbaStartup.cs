@@ -25,18 +25,23 @@ public sealed class FrameworkVbaStartup : IExcelAddIn
         {
             dynamic excel = ExcelDnaUtil.Application;
             RequireNoInstalledNadabas(excel.AddIns);
-            payload = FrameworkVbaWorkbook.Verify(Path.GetDirectoryName(ExcelDnaUtil.XllPath)!);
+            string root = Path.GetDirectoryName(ExcelDnaUtil.XllPath)!;
+#if NADABAS_COMPACT
+            payload = FrameworkVbaWorkbook.Select(root);
+#else
+            payload = FrameworkVbaWorkbook.Verify(root);
+#endif
             OpenWorkbook(excel, payload.Path);
             if (!(bool)workbook!.IsAddin ||
                 !string.Equals((string)workbook!.FullName, payload.Path, StringComparison.OrdinalIgnoreCase))
                 throw new IOException("Excel did not open the verified NADABAS add-in.");
 
             const string versionMacro = "'NADABAS.xlam'!InterfaceVersionUpdate.InstalledVersion";
-            if (!string.Equals((string)excel.Run(versionMacro), FrameworkVbaWorkbook.Version, StringComparison.Ordinal))
+            if (!string.Equals((string)excel.Run(versionMacro), payload.SelectedVersion, StringComparison.Ordinal))
                 throw new IOException("The loaded add-in did not report the approved NADABAS version.");
 
 #if NADABAS_EXCEL_UPDATES
-            updates = new FrameworkUpdateNotifications(Path.GetDirectoryName(payload.Path)!);
+            updates = new FrameworkUpdateNotifications(root);
 #else
             updates = new FrameworkUpdateNotifications(() => workbook!.FollowHyperlink(FrameworkReleaseCheck.DownloadPage));
 #endif
@@ -44,10 +49,20 @@ public sealed class FrameworkVbaStartup : IExcelAddIn
             initializationStarted = true;
             workbook!.RunAutoMacros(AutoOpenMacro);
             updates.Start();
+#if NADABAS_COMPACT
+            payload.Started();
+#endif
         }
         catch (Exception error)
         {
             string message = error.Message;
+#if NADABAS_COMPACT
+            if (payload != null && payload.SelectedVersion != FrameworkVbaWorkbook.Version)
+            {
+                try { payload.Failed(); message += "\n\nClose and reopen Excel to use the previous working version."; }
+                catch (IOException) { message += "\n\nClose Excel and choose Restore NADABAS in the Start menu."; }
+            }
+#endif
             try { AutoClose(); }
             catch (Exception cleanupError) { message += "\n\nClosing NADABAS failed: " + cleanupError.Message; }
             MessageBox.Show("NADABAS " + FrameworkVbaWorkbook.Version + " could not start.\n\n" + message,

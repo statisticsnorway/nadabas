@@ -5,14 +5,8 @@ using System.Text;
 
 namespace Nadabas.PackageUpdate;
 
-internal static class PackageRules
+internal static partial class PackageRules
 {
-    internal static Version Normalize(string value)
-    {
-        var version = Version.Parse(value);
-        return new(version.Major, version.Minor, Math.Max(0, version.Build), Math.Max(0, version.Revision));
-    }
-
     internal static void RequireUpgrade(string current, string incoming)
     {
         if (Normalize(incoming) <= Normalize(current)) throw new IOException("Package must be newer than the installed platform. Use explicit repair or rollback instead.");

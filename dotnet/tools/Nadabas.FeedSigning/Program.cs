@@ -78,7 +78,20 @@ if (args.Length == 1 && args[0] == "new-key")
     }
     return;
 }
-if (args.Length == 5 && args[0] == "prepare-feed")
+if (args.Length == 2 && args[0] == "verify-workbook")
+{
+    var directory = PackageRules.SafePath(args[1]);
+    var proof = PackageRules.SafePath(Path.Combine(directory, WorkbookRelease.Receipt));
+    var path = PackageRules.SafePath(Path.Combine(directory, "NADABAS.xlam"));
+    using var lease = File.OpenRead(path);
+    if (new FileInfo(proof).Length > 1024 || lease.Length > WorkbookRelease.MaxBytes) throw new IOException("Pilot asset too large.");
+    var release = WorkbookRelease.Read(File.ReadAllBytes(proof), UpdateChannel.Bundled().TrustedKeys());
+    release.Verify(File.ReadAllBytes(path));
+    PublisherTrust.Verify(path);
+    Console.WriteLine("Verified workbook release " + release.Version);
+    return;
+}
+if (args.Length == 5 && args[0] is "prepare-feed" or "prepare-workbook")
 {
     var keyPath = PackageRules.SafePath(args[1]);
     var installer = PackageRules.SafePath(args[2]);
@@ -88,7 +101,15 @@ if (args.Length == 5 && args[0] == "prepare-feed")
     var output = PackageRules.SafePath(args[4]);
     if (Directory.Exists(output) || File.Exists(output)) throw new IOException("Output must be new.");
     using var lease = File.OpenRead(installer);
-    var version = PackageJob.VerifyPackage(installer, false);
+    var workbook = args[0] == "prepare-workbook";
+    var version = workbook ? "6.02.015" : PackageJob.VerifyPackage(installer, false);
+    if (workbook)
+    {
+        if (tag != WorkbookRelease.Tag || lease.Length > WorkbookRelease.MaxBytes ||
+            Convert.ToHexString(SHA256.HashData(lease)) != "B7C2C0CF38EC66BFCF8220CE86DDB06D3870D6149DE7EA63A3281FED4756402F")
+            throw new IOException("Use the approved 6.02.015 workbook and the dedicated compact pilot tag.");
+        PublisherTrust.Verify(installer);
+    }
     if (lease.Length > SignedFeed.MaximumPackageBytes) throw new IOException("Package exceeds download limit.");
     var package = File.ReadAllBytes(installer);
     var seed = ProtectedData.Unprotect(File.ReadAllBytes(keyPath), null, DataProtectionScope.CurrentUser);
@@ -99,6 +120,16 @@ if (args.Length == 5 && args[0] == "prepare-feed")
         Ed25519.KeyPairFromSeed(out var publicKey, out privateKey, seed);
         var key = Convert.ToBase64String(publicKey);
         if (!UpdateChannel.Bundled().TrustedKeys().Contains(key)) throw new IOException("This key is not trusted in the built updater. Rebuild before preparing a release.");
+        if (workbook)
+        {
+            var record = WorkbookRelease.Sign(version, package, privateKey);
+            WorkbookRelease.Read(record, UpdateChannel.Bundled().TrustedKeys()).Verify(package);
+            Directory.CreateDirectory(output);
+            File.WriteAllBytes(Path.Combine(output, "NADABAS.xlam"), package);
+            File.WriteAllBytes(Path.Combine(output, WorkbookRelease.Receipt), record);
+            Console.WriteLine("Prepared workbook and signed pilot release record.");
+            return;
+        }
         XNamespace sparkle = "http://www.andymatuschak.org/xml-namespaces/sparkle";
         var name = Path.GetFileName(installer);
         var url = "https://github.com/statisticsnorway/nadabas/releases/download/" + tag + "/" + Uri.EscapeDataString(name);
