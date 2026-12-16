@@ -25,17 +25,11 @@ reviewable source of truth.
 
 ### I want to use or learn NADABAS
 
-- Download and install NADABAS from the
-  [documents and downloads page](https://nadabas.net/nadabas/documents-and-downloads).
-- The source targets [NADABAS 6.02.005](docs/operations/release-6.02.005.qmd),
-  adding **Yes to all** and **No to all** for save conflicts and an empty-only
-  structure editor adapted from [karna-stats' PR #41](https://github.com/statisticsnorway/nadabas/pull/41).
-  See the [integration and credit guide](docs/operations/pr41-empty-key-family-integration.qmd).
-- For release 6.02.012, keep the two extracted, signed files together and start
-  the installation from `NADABAS.6.02.012.xlsm`. The companion
-  `NADABAS.xlam` is the add-in that contains the VBA project. See the
-  [6.02.005 release and installation record](docs/operations/release-6.02.005.qmd)
-  for checksums, signature checks, and the clean-install procedure.
+- **Stable NADABAS.** Get the [latest stable release](https://github.com/statisticsnorway/nadabas/releases/latest).
+- **Invited pilot testers.** Get the signed Windows installer from your
+  coordinator and follow the
+  [compact workbook pilot guide](dotnet/packaging/COMPACT-WORKBOOK-PILOT.md)
+  to install, update, and restore NADABAS.
 - Read the [NADABAS overview](https://sites.google.com/nadabas.net/nadabas/overview).
 - Follow the [tutorials and training resources](https://sites.google.com/nadabas.net/nadabas/nadabas-resources)
   for installation, database creation, classifications, key families, workbook
@@ -45,7 +39,11 @@ reviewable source of truth.
 
 ### I maintain a NADABAS installation
 
-- Start with the [technical documentation](https://statisticsnorway.github.io/nadabas/).
+- Start with the [operations guide](docs/operations/index.qmd) or the
+  [published technical documentation](https://statisticsnorway.github.io/nadabas/).
+- For release history, see the [6.02.005 installation record](docs/operations/release-6.02.005.qmd)
+  and the [integration and credit guide](docs/operations/pr41-empty-key-family-integration.qmd)
+  for [PR #41](https://github.com/statisticsnorway/nadabas/pull/41).
 - Review the [system architecture](docs/technical/architecture.qmd) and
   [VBA internals](docs/vba/index.qmd).
 - Check the [database access and schema guide](docs/vba/database-access.qmd)
@@ -104,6 +102,7 @@ vba/                     Exported VBA source
   customUI/              Ribbon XML, relationships, and image resources
   resources/             Reviewed additions to hidden language worksheets
 tools/                   VBA export, import, and security-scanning tools
+dotnet/                  .NET installer, startup loader, updater, diagnostics, and tests
 tests/                   Automated tests and test fixtures
 docs/                    Quarto technical documentation and contributor guides
 .github/workflows/       Tests, security checks, and documentation deployment
@@ -149,6 +148,11 @@ not automatically a vulnerability, and a documented approval is not a general
 exception for future code.
 
 ## VBA source workflow
+
+See [the .NET overview](dotnet/README.md) and the
+[local setup and verification guide](docs/developer-guide/dotnet-local-setup.md)
+for the installation, update, and diagnostic components.
+
 
 1. Export a complete VBA project to a staging directory with
    [`tools/export_vba.py`](tools/export_vba.py).

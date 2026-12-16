@@ -1,0 +1,50 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Version>0.1.0</Version>
+    <UseWindowsForms>true</UseWindowsForms>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <!-- Use the explicit net48 package on every host, regardless of installed targeting packs. -->
+    <AutomaticallyUseReferenceAssemblyPackages>false</AutomaticallyUseReferenceAssemblyPackages>
+    <ExcelDnaCreate32BitAddIn>true</ExcelDnaCreate32BitAddIn>
+    <ExcelDnaCreate64BitAddIn>true</ExcelDnaCreate64BitAddIn>
+    <StartupManifest Condition="'$(StartupManifest)' == ''">startup-manifest.txt</StartupManifest>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="Microsoft.CSharp" />
+    <PackageReference Include="NetSparkleUpdater.Chaos.NaCl" Version="0.9.4" />
+    <PackageReference Include="ExcelDna.AddIn" Version="1.9.0" />
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies.net48" Version="1.0.3" PrivateAssets="all" />
+    <EmbeddedResource Include="$(StartupManifest)" LogicalName="Nadabas.StartupManifest" />
+    <Compile Include="../Nadabas.PackageUpdate/PublisherTrust.cs" Link="PublisherTrust.cs" />
+  </ItemGroup>
+  <PropertyGroup Condition="'$(CompactWorkbookPilot)' == 'true'">
+    <DefineConstants>$(DefineConstants);NADABAS_COMPACT</DefineConstants>
+    <ExcelAddInInclude>Chaos.NaCl.dll</ExcelAddInInclude>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(CompactWorkbookPilot)' == 'true'">
+    <Compile Include="../Shared/Workbook*.cs;../Shared/ReleaseTransport.cs;../Shared/ReleaseKeys.cs;../Shared/PackageVersion.cs;../Nadabas.PackageUpdate/UpdatePolicy.cs" />
+    <EmbeddedResource Include="../Nadabas.PackageUpdate/update-channel.json" LogicalName="Nadabas.UpdateChannel.json" />
+  </ItemGroup>
+  <PropertyGroup Condition="'$(FrameworkWorkbook602015)' == 'true'">
+    <DefineConstants>$(DefineConstants);NADABAS_602015</DefineConstants>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(UpdateHelperHash)' != ''">
+    <DefineConstants>$(DefineConstants);NADABAS_EXCEL_UPDATES</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(UpdateHelperHash)' != ''">
+    <AssemblyMetadata Include="NadabasUpdateHelperSha256" Value="$(UpdateHelperHash)" />
+  </ItemGroup>
+  <PropertyGroup Condition="'$(FrameworkWorkbook602014)' == 'true'">
+    <DefineConstants>$(DefineConstants);NADABAS_602014</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(FrameworkVbaPrototype)' == 'true'">
+    <Compile Remove="Startup.cs" />
+    <Reference Include="System.Net.Http" />
+    <Reference Include="System.Runtime.Serialization" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(FrameworkVbaPrototype)' != 'true'">
+    <Compile Remove="Framework*.cs" />
+  </ItemGroup>
+</Project>

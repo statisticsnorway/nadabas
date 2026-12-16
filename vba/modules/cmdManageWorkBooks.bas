@@ -30,24 +30,3 @@ Public Sub ManageWorkbooks()
     Unload frmManageWorkBooks
 
 End Sub
-
-
-
-
-
-Public Sub UnprotectWb(fullname As String)
-'
-' used when a workbook is deleted (removed from the system)
-' in orderto be able to open it outside the system
-'
-'
-Dim thisbook As Workbook
-    On Error Resume Next
-    If fsFileExists(fullname) Then
-        Application.ScreenUpdating = False
-        thisbook = WorkBooks.Open(filename:=fullname, ReadOnly:=False, Password:="Gonsalves")
-        thisbook.Password = ""
-        thisbook.Close
-        Application.ScreenUpdating = True
-    End If
-End Sub

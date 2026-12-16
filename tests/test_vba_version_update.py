@@ -34,9 +34,9 @@ class VbaVersionUpdateTests(unittest.TestCase):
             REPOSITORY_ROOT / "vba" / "modules" / "DbCreateTables.bas"
         ).read_text(encoding="utf-8-sig")
 
-    def test_release_source_is_version_6_02_013_without_test_override(self):
+    def test_release_source_is_version_6_02_015_without_test_override(self):
         self.assertIn(
-            'Private Const CURRENT_VERSION As String = "6.02.013"',
+            'Private Const CURRENT_VERSION As String = "6.02.015"',
             self.update_source,
         )
         self.assertIn(
@@ -61,6 +61,26 @@ class VbaVersionUpdateTests(unittest.TestCase):
         self.assertIn(
             "InterfaceVersionUpdate.CancelScheduledVersionCheck", self.startup_source
         )
+
+    def test_managed_session_hands_off_checks_without_changing_saved_preferences(self):
+        bridge = self.update_source.split("' BEGIN MANAGED UPDATE BRIDGE")[1].split(
+            "' END MANAGED UPDATE BRIDGE"
+        )[0]
+        self.assertIn("managedUpdates = True", bridge)
+        self.assertIn("CancelScheduledVersionCheck", bridge)
+        self.assertIn('Application.Run "NADABAS.CheckUpdates"', bridge)
+        self.assertNotIn("SaveSetting", bridge)
+        for name in (
+            "ScheduleLatestVersionCheck",
+            "CheckLatestVersion",
+            "CheckLatestVersionManually",
+        ):
+            procedure = self.update_source.split("Public Sub " + name + "(")[1].split(
+                "End Sub"
+            )[0]
+            self.assertIn("If managedUpdates Then", procedure)
+            if name == "CheckLatestVersionManually":
+                self.assertIn("ShowManagedUpdateStatus", procedure)
 
     def test_database_setting_is_applied_after_loading(self):
         settings_position = self.open_database_source.index(
@@ -132,7 +152,7 @@ class VbaVersionUpdateTests(unittest.TestCase):
             "Public Function AboutBuildDate() As String", 1
         )[1].split("End Function", 1)[0]
         self.assertIn(
-            'Private Const RELEASE_DATE_ISO As String = "2026-12-03"',
+            'Private Const RELEASE_DATE_ISO As String = "2026-12-12"',
             self.update_source,
         )
         self.assertEqual(about_date.strip(), "AboutBuildDate = RELEASE_DATE_ISO")
@@ -188,6 +208,12 @@ class VbaVersionUpdateTests(unittest.TestCase):
             {(row["sheet"], row["key"], row["control"]) for row in rows},
             {
                 ("Ribbon", "btnCheckNadabasVersion", ""),
+                ("Ribbon", "tglShowExchangeTools", ""),
+                ("Ribbon", "tipExchangeTools", ""),
+                ("Ribbon", "helpExchangeTools", ""),
+                ("Messages", "ExchangePreferenceError", ""),
+                ("Messages", "ManagedUpdateUnavailable", ""),
+                ("Messages", "DimensionLengthInvalid", ""),
                 ("Ribbon", "tglVersionCheck", ""),
                 ("Ribbon", "tglShowExchangeTools", ""),
                 ("Ribbon", "tipExchangeTools", ""),
@@ -215,6 +241,30 @@ class VbaVersionUpdateTests(unittest.TestCase):
                 ("Messages", "ManagedUpdateUnavailable", ""),
                 ("Messages", "DimensionLengthInvalid", ""),
                 ("Messages", "ExchangePreferenceError", ""),
+                ("Messages", "FilePassFor", ""),
+                ("Messages", "FilePassSatellite", ""),
+                ("Messages", "FilePassCopies", ""),
+                ("Messages", "FilePassGroup", ""),
+                ("Messages", "FilePassRemove", ""),
+                ("Messages", "FilePassConvert", ""),
+                ("Messages", "FilePassLength", ""),
+                ("Messages", "FilePassMismatch", ""),
+                ("Messages", "FilePassStopped", ""),
+                ("Messages", "FilePassBatch", ""),
+                ("Ribbon", "btnConvertToxlsb", ""),
+                ("Messages", "ConvertIncomplete", ""),
+                ("Messages", "ConvertCloseFile", ""),
+                ("Messages", "MasterPasswordLabel", ""),
+                ("Messages", "MasterOpenKey", ""),
+                ("Messages", "MasterWriteKey", ""),
+                ("Messages", "MasterVerifyFailed", ""),
+                ("Messages", "MasterImportFailed", ""),
+                ("Messages", "MasterStatusFailed", ""),
+                ("Messages", "MasterBackupKept", ""),
+                ("Forms", "frmWorkbookPassword", "CAPTION"),
+                ("Forms", "frmWorkbookPassword", "lblNew"),
+                ("Forms", "frmWorkbookPassword", "lblConfirm"),
+                ("Forms", "frmWorkbookPassword", "cmdCancel"),
             },
         )
         for row in rows:

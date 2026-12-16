@@ -1,0 +1,61 @@
+---
+title: "ADR 0003: Make official releases publicly verifiable"
+status: proposed
+date: 2026-12-16
+---
+
+## Status
+
+Proposed. This record describes controls used by the release tooling and the
+compact workbook pilot. Approval and acceptance for a stable rollout are
+release decisions.
+
+## Context
+
+Anyone can inspect and build the NADABAS source. Official downloads need a
+verifiable origin so users and IT teams can identify artifacts approved by the
+project. GitHub distributes the files. The updater makes its trust decision
+using keys and publisher requirements distributed with the signed client.
+
+## Decision
+
+Document the release process and verification steps in public. For official
+releases, record the approved source commit, channel, artifact versions,
+filenames, SHA-256 digests, and the signatures that apply to each asset. Publish
+the information a verifier needs, including public verification keys or
+fingerprints and instructions for establishing trust in them. Keep signing
+credentials, private keys, and recovery material in controlled storage.
+
+| Control | What it verifies |
+| --- | --- |
+| SSH source approval | Release preparation verifies the exact source commit against independently approved signer keys. |
+| Ed25519 update signatures | The updater verifies signed release metadata and the exact update bytes using public keys in the signed client. For the compact pilot, the signed record includes the workbook version, length, and SHA-256 digest. |
+| Windows and Office publisher validation | The installer carries a Windows code signature. Before loading a pilot update, the client verifies the add-in signature under Windows trust policy and checks that the verified publisher matches the approved certificate. |
+
+[Ed25519 is specified in RFC 8032](https://www.rfc-editor.org/rfc/rfc8032.html).
+The [public verification instructions](../operations/index.qmd#verify-official-release-files)
+show how to check a pilot download without running Setup or opening Excel.
+
+## Consequences
+
+Contributors can build from the same source. Official release preparation
+requires separate approval and signing credentials. The release record helps
+reviewers trace an artifact to the approved source. Reproducible builds and
+independent build attestations would provide additional ways to check the
+connection between source and binaries.
+
+A new update key is introduced through a signed updater that trusts both the
+current and next key. For emergency revocation, deliver updated trust via IT
+or an independently authenticated installer. Clients receive the change when
+they install the updated trust configuration. Track signing, key changes,
+recovery, and desktop acceptance in the relevant release records.
+
+## Alternatives considered
+
+- **Use HTTPS delivery and publish checksums.** This detects download errors.
+  Independent signature verification also establishes who approved the bytes
+  when a download channel is compromised.
+- **Use only Windows and Office publisher signatures.** Publisher checks
+  establish the signer of executable and Office files. The separate update
+  signatures also bind version metadata and package bytes to the approved
+  update channel.

@@ -87,7 +87,7 @@ subscribes to Excel application events.
 | `App_WorkbookActivate` | Selects current workbook state, invalidates the ribbon, finds `DBLinks`, and hides template sheets for non-administrators. | Multi-window and protected-workbook behaviour. |
 | `App_SheetChange` | If active and change tracking is enabled, finds workbook state and marks it dirty only when `wbExchHasPut` is true. | Whether base-database `PUTDB` changes should also mark dirty. |
 | `App_WorkbookBeforeClose` | Removes session state, optionally tests dirty data, may offer to free the current user's reservation, and turns tracing off for a trace workbook. | Cancelled close, error paths, and settings combinations. |
-| `App_WorkbookBeforeSave` | Removes the workbook password for Save As, optionally saves descriptions, blocks protected workbook saves, and clears session dirty state. | Failed save and password-policy behaviour. |
+| `App_WorkbookBeforeSave` | Preserves the file password during Save As, optionally saves descriptions, blocks protected workbook saves, and clears session dirty state. | Failed save and password-policy behaviour. |
 | `App_WorkbookAfterSave` | When the full name changed, rekeys `clsWBData` and marks the saved-as workbook unregistered. | Save As failure and concurrent event order. |
 
 ::: {.callout-warning title="Dirty-state verification point"}

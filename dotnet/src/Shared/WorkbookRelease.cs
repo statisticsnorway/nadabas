@@ -1,0 +1,68 @@
+using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.RegularExpressions;
+using Chaos.NaCl;
+
+namespace Nadabas.PackageUpdate;
+
+// A dedicated prerelease tag keeps this pilot independent of the public Latest appcast.
+internal sealed class WorkbookRelease
+{
+    internal const string Tag = "compact-workbook-pilot-02";
+    internal const string DirectoryUrl = "https://github.com/statisticsnorway/nadabas/releases/download/" + Tag + "/";
+    internal const string Receipt = "workbook-v1.txt";
+    internal const int MaxBytes = 16 * 1024 * 1024;
+    private const string Format = "NADABAS-Workbook-Pilot/1";
+    internal string Version { get; }
+    internal int Length { get; }
+    internal string Hash { get; }
+    private readonly byte[] signature, publicKey;
+
+    private WorkbookRelease(string[] lines, byte[] key)
+    {
+        Version = RequireVersion(lines[1]);
+        if (!int.TryParse(lines[2], NumberStyles.None, CultureInfo.InvariantCulture, out var size) || size < 1 || size > MaxBytes)
+            throw new IOException("Invalid workbook size.");
+        Length = size;
+        Hash = lines[3];
+        if (!Regex.IsMatch(Hash, @"\A[0-9A-F]{64}\z")) throw new IOException("Invalid workbook digest.");
+        signature = Convert.FromBase64String(lines[4]);
+        if (signature.Length != 64) throw new IOException("Invalid workbook signature.");
+        publicKey = key;
+    }
+
+    internal static string RequireVersion(string version) =>
+        Regex.IsMatch(version, @"\A[1-9][0-9]?\.[0-9]{2}\.[0-9]{3}\z") ? version : throw new IOException("Invalid workbook version.");
+
+    internal static string Digest(byte[] bytes)
+    {
+        using var hash = SHA256.Create();
+        return BitConverter.ToString(hash.ComputeHash(bytes)).Replace("-", "");
+    }
+
+    internal static byte[] Sign(string version, byte[] bytes, byte[] signingKey)
+    {
+        var body = string.Join("\n", Format, RequireVersion(version), bytes.Length.ToString(CultureInfo.InvariantCulture),
+            Digest(bytes), Convert.ToBase64String(Ed25519.Sign(bytes, signingKey)));
+        return Encoding.ASCII.GetBytes(body + "\n" + Convert.ToBase64String(Ed25519.Sign(Encoding.ASCII.GetBytes(body), signingKey)));
+    }
+
+    internal static WorkbookRelease Read(byte[] receipt, IEnumerable<string> keys)
+    {
+        if (receipt.Length > 1024 || receipt.Any(b => b > 127)) throw new IOException("Invalid workbook release record.");
+        var lines = Encoding.ASCII.GetString(receipt).Split('\n');
+        if (lines.Length != 6 || lines[0] != Format) throw new IOException("Unsupported workbook release.");
+        var signed = Encoding.ASCII.GetBytes(string.Join("\n", lines.Take(5)));
+        var proof = Convert.FromBase64String(lines[5]);
+        var key = keys.Select(Convert.FromBase64String).FirstOrDefault(k =>
+            proof.Length == 64 && k.Length == 32 && Ed25519.Verify(proof, signed, k));
+        return key == null ? throw new IOException("Workbook release signature rejected.") : new WorkbookRelease(lines, key);
+    }
+
+    internal void Verify(byte[] bytes)
+    {
+        if (bytes.Length != Length || Digest(bytes) != Hash || !Ed25519.Verify(signature, bytes, publicKey))
+            throw new IOException("Workbook differs from the signed release.");
+    }
+}

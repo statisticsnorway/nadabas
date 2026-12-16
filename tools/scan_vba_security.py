@@ -287,6 +287,132 @@ def _approval_for(
     return None
 
 
+_VBA_LITERAL = re.compile(r'"(?:[^"]|"")*"')
+_PASSWORD_FIELD = re.compile(
+    r"\b(?:\w*passw(?:ord(?:value|text)?|d)|pwd|passphrase)\$?(?:\s+As\s+String)?\s*:?=\s*",
+    re.IGNORECASE,
+)
+_CONST = re.compile(r"\bConst\s+([a-z_]\w*)\$?(?:\s+As\s+String)?\s*=\s*", re.I)
+_CONNECTION_PASSWORD = re.compile(r"(?:^|;)\s*(?:password|pwd)\s*=\s*[^;\s]", re.I)
+_EXCEL_CALL = re.compile(
+    r"\bWorkbooks\s*\.\s*Open\b|\.\s*(SaveAs|Unprotect|Protect)\b", re.I
+)
+
+
+_LITERAL_TOKEN = "~literal~"
+_EXCEL_PASSWORD_SLOTS = {
+    "open": (4, 5),
+    "saveas": (2, 3),
+    "protect": (0,),
+    "unprotect": (0,),
+}
+_PROCEDURE = re.compile(
+    r"^\s*(?:(?:Public|Private|Friend|Static|End)\s+)*(?:Sub|Function|Property)\b", re.I
+)
+_ASSIGNMENT = re.compile(r"^\s*(?:Let\s+)?([a-z_]\w*)\$?\s*=\s*(.*)$", re.I)
+
+
+def _logical_statements(lines: Sequence[str]) -> Iterable[tuple[int, str]]:
+    parts: list[str] = []
+    first = 1
+    for lineno, line in enumerate(lines, 1):
+        if not parts:
+            first = lineno
+        if line.endswith(" _"):
+            parts.append(line[:-2])
+            continue
+        parts.append(line)
+        yield first, " ".join(parts)
+        parts.clear()
+
+
+def _tokenize_literals(statement: str) -> tuple[str, bool]:
+    # Keep separators inside a string distinct from VBA argument separators.
+    has_connection_password = False
+
+    def token(match: re.Match) -> str:
+        nonlocal has_connection_password
+        literal = match.group()[1:-1]
+        if _CONNECTION_PASSWORD.search(literal):
+            has_connection_password = True
+        return _LITERAL_TOKEN if literal else "~empty~"
+
+    code = _VBA_LITERAL.sub(token, statement)
+    return code, has_connection_password
+
+
+def _fixed_value(expression: str, names: set[str]) -> bool:
+    value = expression.lstrip(" (\t")
+    name = re.match(r"[A-Za-z_]\w*", value)
+    return value.startswith(_LITERAL_TOKEN) or bool(
+        name and name[0].casefold() in names
+    )
+
+
+def _excel_arguments(args: str) -> Iterable[str]:
+    args = args.lstrip().removeprefix("(")
+    depth = 0
+    start = 0
+    for idx, char in enumerate(args + ","):
+        if char == "(":
+            depth += 1
+        elif char == ")":
+            if depth == 0:
+                yield args[start:idx]
+                return
+            depth -= 1
+        elif char == "," and depth == 0:
+            yield args[start:idx]
+            start = idx + 1
+
+
+def _uses_fixed_password(code: str, names: set[str]) -> bool:
+    if any(
+        _fixed_value(code[m.end() :], names) for m in _PASSWORD_FIELD.finditer(code)
+    ):
+        return True
+    for call in _EXCEL_CALL.finditer(code):
+        slots = _EXCEL_PASSWORD_SLOTS[(call[1] or "open").casefold()]
+        for pos, arg in enumerate(_excel_arguments(code[call.end() :])):
+            if pos > slots[-1]:
+                break
+            if pos in slots and _fixed_value(arg, names):
+                return True
+    return False
+
+
+def _password_lines(lines: Sequence[str]) -> set[int]:
+    """Identify literal credentials in VBA without including their values."""
+    constants: set[str] = set()
+    findings: set[int] = set()
+    statements: list[tuple[int, str]] = []
+    for first, statement in _logical_statements(lines):
+        code, has_connection_password = _tokenize_literals(statement)
+        if has_connection_password:
+            findings.add(first)
+        constants.update(
+            m[1].casefold()
+            for m in _CONST.finditer(code)
+            if code[m.end() :].lstrip().startswith(_LITERAL_TOKEN)
+        )
+        statements.extend((first, part) for part in re.split(r":(?!=)", code))
+
+    aliases: set[str] = set()
+    for first, code in statements:
+        if _PROCEDURE.match(code):
+            aliases.clear()
+        assignment = _ASSIGNMENT.match(code)
+        if assignment:
+            key = assignment[1].casefold()
+            if _fixed_value(assignment[2], constants | aliases):
+                aliases.add(key)
+            else:
+                aliases.discard(key)
+        if _uses_fixed_password(code, constants | aliases):
+            findings.add(first)
+    return findings
+
+
 def scan_text(
     path: str | Path,
     text: str,
@@ -301,7 +427,17 @@ def scan_text(
     code_lines = [strip_vba_comment(line) for line in original_lines]
     masked_lines = [mask_vba_strings(line) for line in code_lines]
     context = _source_context(code_lines)
-    findings: list[Finding] = []
+    findings = [
+        Finding(
+            display_path,
+            line,
+            "hardcoded-password",
+            "error",
+            "A password is embedded in VBA source.",
+            "[redacted]",
+        )
+        for line in sorted(_password_lines(code_lines))
+    ]
 
     for line_number, (code, masked_code) in enumerate(
         zip(code_lines, masked_lines), start=1
@@ -322,7 +458,7 @@ def scan_text(
                     rule_id=rule.rule_id,
                     severity=rule.severity,
                     message=rule.message,
-                    code=code.strip(),
+                    code=_VBA_LITERAL.sub('"[redacted]"', code.strip()),
                     approved=approval is not None,
                     approval_reason=approval.reason if approval else None,
                 )
