@@ -199,10 +199,11 @@ against each supported database engine.
 
 ## Workbook file passwords
 
-Excel prompts for a protected file's current password. Ordinary opens, saves,
-file replacement and deregistration preserve the user's file protection. With
-the workbook-password option enabled, NADABAS asks for a new password when
-an unprotected workbook needs protection. Satellite exports ask for the
+NADABAS has removed its built-in workbook file password. Excel prompts for a
+protected file's current password. Ordinary opens, saves, file replacement,
+and deregistration preserve the user's file protection. With the
+workbook-password option enabled, NADABAS asks the user to choose a password
+when an unprotected workbook needs protection. Satellite exports ask for the
 destination password before changing transfer status. A confirmed bulk
 password change applies to the selected scope and reports partial completion
 if it stops. Give recipients their password through a separate approved channel.
@@ -220,6 +221,10 @@ owner can enter the current password and use Excel **File > Info > Protect
 Workbook > Encrypt with Password** to set a new one, then save and reopen
 the file. Office permissions still govern access to the file. Previously
 distributed copies require separate handling.
+
+File passwords control access to individual workbooks. The pilot's signed
+release record and Office publisher checks verify the NADABAS add-in before
+it is used. See the [compact workbook pilot](../operations/index.qmd#compact-workbook-pilot-for-invited-testers).
 
 ## Convert registered workbooks to XLSB
 

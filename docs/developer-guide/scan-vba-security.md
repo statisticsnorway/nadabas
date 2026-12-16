@@ -48,6 +48,10 @@ interpreters, still inspect them deliberately.
 
 ## Passwords in VBA
 
+NADABAS has removed the built-in workbook file password. Existing files keep
+their current protection, and users can choose passwords for newly protected
+workbooks. See [workbook file passwords](../vba/workbooks-and-data.qmd#workbook-file-passwords).
+
 The `hardcoded-password` rule rejects nonempty literals in password assignments,
 named Excel password arguments, common positional arguments to Open, SaveAs,
 Protect and Unprotect, and literal Password/PWD connection-string values. It
@@ -55,7 +59,9 @@ handles VBA line continuations and string constants declared in the same
 component. Diagnostics redact literal values. Empty values and passwords
 provided by users are valid. The existing CI scan and the local pre-commit
 hook run this check on exported VBA. Review computed values and inspect the
-actual XLAM when preparing a release.
+actual XLAM when preparing a release. The pilot's release record and Office
+publisher checks verify the distributed add-in. User-chosen passwords protect
+individual workbook files.
 
 ## Document a reviewed exception
 

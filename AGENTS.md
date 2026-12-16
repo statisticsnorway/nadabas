@@ -62,6 +62,27 @@ Establish ownership before modifying shared work. Coordinate overlapping edits
 when multiple contributors are explicitly involved.
 Keep unrelated cleanup, dependencies, and architectural changes separate.
 
+## Git on Windows
+
+The maintainer uses GitHub Desktop. Its bundled Git may be available even
+when `git` is missing from ordinary PowerShell. A Git executable available in
+the agent runtime does not establish availability in the maintainer's terminal.
+When handing over PowerShell Git commands, include the following setup if Git
+availability in the maintainer's terminal has not been confirmed. Resolve the
+installed app directory at runtime so GitHub Desktop upgrades keep working.
+
+```powershell
+$desktopGit = Get-ChildItem -Path (Join-Path $env:LOCALAPPDATA 'GitHubDesktop\app-*\resources\app\git\cmd\git.exe') -File -ErrorAction SilentlyContinue |
+    Sort-Object LastWriteTime -Descending | Select-Object -First 1
+if (-not $desktopGit) { throw 'GitHub Desktop Git was not found.' }
+$env:Path = "$($desktopGit.DirectoryName);$env:Path"
+git --version
+```
+
+With GitHub Desktop's bundled Git, use `git --no-pager diff` and
+`git --no-pager log` for PowerShell review commands. This keeps review
+output available when the `less` pager cannot start.
+
 ## Repository map and evidence
 
 | Area | Where to look |

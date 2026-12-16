@@ -9,6 +9,7 @@ structure, security, compatibility, or maintenance of NADABAS.
 
 - [ADR 0001: Maintain technical documentation with Quarto](0001-documentation-platform.qmd)
 - [ADR 0002: Introduce .NET components in the NADABAS repository](0002-incremental-dotnet.qmd)
+- [ADR 0003: Make official releases publicly verifiable](0003-verifiable-releases.qmd)
 
 ## Adding a decision
 

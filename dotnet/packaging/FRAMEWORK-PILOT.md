@@ -1,11 +1,14 @@
-# Install NADABAS for Excel
+# Earlier NADABAS Framework installer pilots
+
+For the two-PC workbook update trial, follow the
+[compact workbook pilot guide](COMPACT-WORKBOOK-PILOT.md).
 
 For the earlier 6.2.13.1 trial, give participants the signed
-`NADABAS-6.2.13.1-Setup.exe` and [installation instructions](INSTALL-NADABAS.md).
-Use test workbooks and databases. The Windows product name is **NADABAS for
-Excel**. The first three installer version numbers identify the workbook
-release and the fourth identifies the packaging revision. Keep the historical
-internal identifiers in the operator records below.
+`NADABAS-6.2.13.1-Setup.exe` and use test copies of the workbooks and databases.
+The Windows product name is **NADABAS for Excel**. The first three installer
+version numbers identify the workbook release and the fourth identifies the
+packaging revision. Keep the historical internal identifiers in the operator
+records below.
 
 New users install under `%LOCALAPPDATA%\NADABAS\Excel`. An existing internal
 installation upgrades under its registered directory to preserve its Excel
@@ -15,20 +18,26 @@ and the approved, byte-identical workbook and startup components from 1.1.3.
 
 ## Workbook password pilot 6.2.14.1
 
-Use the signed NADABAS-6.2.14.1-Setup.exe and the [pilot instructions](INSTALL-NADABAS.md).
-The workbook identifies itself as 6.02.014. Both startup add-ins verify the
+Use the signed `NADABAS-6.2.14.1-Setup.exe`. The workbook identifies itself
+as 6.02.014 in **NADABAS > About**. Both startup add-ins verify the
 new signed workbook before opening it. Build using the approved 6.02.014
 workbook and the default package version. For upgrade acceptance supply the
 signed 6.2.13.1 payload as PreviousSignedPayload. The public update check can
 still show the last public workbook version.
 
-## Automatic update pilot
+## Automatic update pilot (earlier full-installer channel)
 
-Install the signed 6.2.14.2 package locally to enable the update channel.
-Its workbook reports 6.02.014. Attach the signed 6.2.15.1 installer,
-`appcast.xml` and `appcast.xml.signature` together to the GitHub release
-tagged `v6.02.015`. Publish it as Latest so the client can discover it.
-Keep the 6.2.14.2 installer for local setup.
+This procedure describes the 6.2.14.2 to 6.2.15.1 installer trial. Its client
+reads GitHub's **Latest** release to locate the signed full-installer appcast.
+For an approved stable release using this channel, attach the signed installer,
+`appcast.xml`, and `appcast.xml.signature` to the versioned GitHub release
+and publish it as **Latest** so the client discovers it.
+
+The earlier trial used local Setup 6.2.14.2, which reports workbook version
+6.02.014. The proposed target was `v6.02.015` with
+[Setup 6.2.15.1](INSTALL-NADABAS.md). The
+[compact workbook pilot](COMPACT-WORKBOOK-PILOT.md) uses a dedicated
+pre-release and leaves **Latest** on the stable release.
 
 After publication, select **Check for updates**. When the download is ready,
 save your work and select **Restart Excel and update NADABAS**. Open **About**

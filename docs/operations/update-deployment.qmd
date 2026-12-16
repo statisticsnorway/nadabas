@@ -1,0 +1,84 @@
+---
+title: Evaluate automatic updates for deployment
+---
+
+## Choose the release path
+
+| Installation | What happens | Use this when |
+| --- | --- | --- |
+| Stable VBA release | The legacy version check announces a newer public release. A user or IT installs the signed release manually. | Ordinary stable use. Obtain the package from [NADABAS Latest](https://github.com/statisticsnorway/nadabas/releases/latest). |
+| Compact workbook pilot | The signed Setup installs the startup component and workbook 6.02.014. Excel downloads and prepares only the signed add-in update. Workbook 6.02.015 can take effect after Excel closes and starts again. | A supervised pilot with approved users, devices, and test copies. Use the [compact workbook pilot](index.qmd#compact-workbook-pilot-for-invited-testers). |
+| Earlier full-installer update candidate | The client finds a signed appcast and downloads a full installer. This is a separate deployment design with its own evidence. | Review the [earlier full-installer procedure and test record](https://github.com/statisticsnorway/nadabas/blob/compact-workbook-pilot-02/dotnet/packaging/AUTOMATIC-UPDATES.md) when evaluating that design. |
+
+The workbook pilot reads its fixed GitHub pre-release tag. Publishing a stable
+version as **Latest** serves ordinary downloads and the legacy version check.
+See [GitHub's release and pre-release settings](https://docs.github.com/en/repositories/releasing-projects-on-github/managing-releases-in-a-repository#creating-a-release).
+
+## Check the environment and trust
+
+- **Desktop.** Test under an ordinary Windows user account with the same Office
+  and application-control policies as participants. Setup is per user and
+  selects its startup component by **Excel bitness**, so test both 32-bit and
+  64-bit Excel if both are deployed. Provide .NET Framework 4.8 if needed.
+  Microsoft supplies an [offline runtime installer](https://dotnet.microsoft.com/en-us/download/dotnet-framework/net48).
+- **Network.** Confirm the pilot can reach the repository's release downloads
+  on `github.com` over HTTPS and follow the approved asset redirect to
+  `release-assets.githubusercontent.com` using the normal desktop proxy.
+  Requests retrieve `workbook-v1.txt` and, when an eligible update is needed,
+  `NADABAS.xlam`. See the
+  [pilot release format](https://github.com/statisticsnorway/nadabas/blob/compact-workbook-pilot-02/dotnet/src/Shared/WorkbookRelease.cs)
+  and [download rules](https://github.com/statisticsnorway/nadabas/blob/compact-workbook-pilot-02/dotnet/src/Shared/ReleaseTransport.cs).
+- **Publisher and Office policy.** Verify the signed Setup and keep existing
+  macro and add-in controls in effect during the pilot. The updater checks the
+  Ed25519 signatures and the approved Office publisher before staging. Use the
+  [NADABAS verification procedure](index.qmd#verify-official-release-files)
+  and [Microsoft's trusted publisher guidance](https://learn.microsoft.com/en-us/microsoft-365-apps/security/trusted-publisher).
+
+## Select the update policy
+
+The managed pilot reads machine policy at
+`HKLM\Software\Policies\NADABAS\Updates` in the 64-bit registry view on
+64-bit Windows. The same policy governs both Excel architectures. Review the
+effective policy under the user's ordinary desktop profile before accepting
+the deployment.
+
+| Machine value | Type | Effect in the compact workbook pilot |
+| --- | --- | --- |
+| `Enabled` | DWORD | Default `1`. Set `0` to stop background and manual pilot checks and prevent activation of a pending update. Use **Restore NADABAS** for recovery from a version already in use. |
+| `Automatic` | DWORD | Default `1`. Set `0` for manual discovery only. A previously prepared update can still take effect at startup if otherwise permitted. |
+| `PinnedVersion` | REG_SZ | Empty by default. Set an exact approved version, such as `6.02.015`, to restrict which pending update can be offered or activated. A pin does not downgrade the current version. |
+
+A user's `Automatic=0` at `HKCU\Software\NADABAS\Updates` also turns
+off background checks. The NADABAS automatic-check preference can suppress
+background checks in Excel. A manual check can bypass the timer and these
+background-only settings. It remains subject to the machine enable setting, the
+version pin, and the pause set by Restore. See the
+[policy implementation](https://github.com/statisticsnorway/nadabas/blob/compact-workbook-pilot-02/dotnet/src/Nadabas.PackageUpdate/UpdatePolicy.cs)
+and [Excel check and restart logic](https://github.com/statisticsnorway/nadabas/blob/compact-workbook-pilot-02/dotnet/src/Nadabas.ExcelStartup/FrameworkUpdateNotifications.cs).
+
+Automatic checks begin about one minute after the add-in starts and are
+throttled to once every six hours across Excel sessions. A verified update
+is prepared in the background. The restart command checks for unsaved work
+and other Excel sessions before requesting a normal exit. Closing and
+reopening Excel normally can also activate a prepared update.
+
+## Record the decision and evidence
+
+1. Record the approved package and release channel, the participants and Excel
+   architectures in scope, the selected policy, and the team responsible for
+   support and recovery.
+2. On test workbooks and database copies, verify ordinary-user installation,
+   update discovery with the site's proxy, restart with saved work and another
+   Excel session, version in **About**, load and save, and offline recovery.
+   Verify that the selected policy allows or stops the intended actions.
+3. Keep the last accepted signed Setup available through IT. After a successful
+   update, verify that **Restore NADABAS** returns the pilot to the previous
+   working workbook version and pauses further pilot updates. Record who authorizes restarting
+   the pilot after recovery.
+
+The two-PC desktop run is pending. Signed-file verification and a published
+pre-release are evidence for assessing a supervised pilot. Approval for a
+wider rollout also requires the desktop results and a decision about the
+production channel, support ownership and recovery. See
+[ADR 0002](../decisions/0002-incremental-dotnet.qmd) for the update design and
+[ADR 0003](../decisions/0003-verifiable-releases.qmd) for release trust.

@@ -1,6 +1,14 @@
-# Installation prototype: Inno Setup + NetSparkle
+# Installation and update procedures
 
-This is a disposable Windows x64 installation experiment, not a NADABAS release.
+Invited testers should use the
+[compact workbook pilot guide](COMPACT-WORKBOOK-PILOT.md). It identifies the
+Setup to obtain from the coordinator and explains how to update and restore
+NADABAS in Excel. The [earlier Framework pilots](FRAMEWORK-PILOT.md) document
+previous packaging and update paths.
+
+## Earlier Inno Setup and NetSparkle prototype
+
+This disposable Windows x64 experiment rehearsed install, upgrade, and uninstall.
 Package versions **0.1.0** and **0.2.0** both contain the same approved, unchanged
 NADABAS **6.02.005** XLAM. The independent package version lets us test updates
 without modifying the signed VBA artifact or inventing a newer NADABAS release.

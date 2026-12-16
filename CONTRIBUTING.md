@@ -1,8 +1,8 @@
 # Contributing to NADABAS
 
 Thank you for helping improve NADABAS. This repository contains the
-version-controlled VBA source, supporting Python tools, tests, and technical
-documentation for an Excel-based production system. Changes must therefore be
+version-controlled VBA and .NET source, supporting Python tools, tests, and
+technical documentation for an Excel-based production system. Changes must be
 reviewable, reproducible, and safe to test without production data.
 
 ## Before you start
@@ -84,6 +84,38 @@ has been approved.
   explicitly Windows/Excel-specific.
 - Do not make tests depend on network access, production databases, or local
   credentials.
+
+## Share and contribute .NET code
+
+We welcome focused .NET contributions in `dotnet/`, including diagnostics,
+installer and update reliability, tests, and documentation. Share source and
+test cases through a pull request in this repository. Discuss changes to shared
+interfaces, updater trust, or component boundaries with maintainers early.
+If a component could also help another project, describe its intended users
+and dependencies so maintainers can review the interface and ownership. See
+the [incremental .NET decision](docs/decisions/0002-incremental-dotnet.qmd).
+
+- Describe the affected Excel or VBA workflow and how reviewers can reproduce
+  the expected behaviour. Include coordinated VBA changes when an interface
+  changes.
+- Keep shared logic compatible with 32-bit and 64-bit Excel. For an in-process
+  component, report which architecture and Excel workflows you tested and
+  which still need validation.
+- Use synthetic, redistributable fixtures. Share code and test results.
+  Official signed packages are prepared through the release process.
+- Use the SDK selected by `dotnet/global.json`. The
+  [local .NET setup guide](docs/developer-guide/dotnet-local-setup.md) and
+  [.NET CI workflow](.github/workflows/dotnet.yml) cover component-specific
+  prerequisites and checks.
+
+Run the solution checks from the `dotnet/` directory and include the results
+in the pull request.
+
+```powershell
+dotnet restore Nadabas.slnx --locked-mode
+dotnet build Nadabas.slnx -c Release --no-restore
+dotnet test Nadabas.slnx -c Release --no-build
+```
 
 ## Change documentation
 

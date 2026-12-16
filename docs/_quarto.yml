@@ -58,6 +58,7 @@ book:
     - part: "Operations"
       chapters:
         - operations/index.qmd
+        - operations/update-deployment.qmd
         - operations/release-6.02.011.qmd
         - operations/release-6.02.005.qmd
         - operations/pr41-empty-key-family-integration.qmd
@@ -69,6 +70,7 @@ book:
         - decisions/index.qmd
         - decisions/0001-documentation-platform.qmd
         - decisions/0002-incremental-dotnet.qmd
+        - decisions/0003-verifiable-releases.qmd
     - part: "Appendices"
       chapters:
         - appendices/glossary.qmd

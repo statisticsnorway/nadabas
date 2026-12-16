@@ -1,14 +1,16 @@
-# NADABAS Setup & Diagnostics
+# NADABAS installation, updates, and diagnostics
 
-First incremental .NET component, built with C# and .NET 10 LTS. This is a
-diagnostic/planning prototype with isolated file-installation rehearsals,
-not a production installer or a replacement for VBA.
-No runtime NuGet dependencies are required; the test project uses xUnit.
+This directory contains the .NET installation, Excel startup, update, and
+diagnostic components used in the incremental migration alongside VBA. Invited
+testers should start with the
+[compact workbook pilot guide](packaging/COMPACT-WORKBOOK-PILOT.md). Its Excel
+startup component uses .NET Framework 4.8 and supports both Excel architectures.
 
-That dependency statement applies to `Nadabas.Setup`. The separate
-`Nadabas.UpdateProbe` experiment uses NetSparkle 3.1.0. See the
-[installation prototype](packaging/README.md) for its test-only scope and
-reproducible EXE install/upgrade/uninstall checks.
+The `Nadabas.Setup` diagnostic and planning prototype below uses .NET 10 LTS.
+It has no runtime NuGet dependencies. Its test project uses xUnit. The
+separate `Nadabas.UpdateProbe` experiment uses NetSparkle 3.1.0. See the
+[installation prototype](packaging/README.md) for its scope and
+EXE install, upgrade, and uninstall checks.
 
 From this directory:
 
@@ -42,9 +44,9 @@ No architecture is selected if registry discovery was incomplete. The installer
 does not yet consume this result. See the
 [implementation plan](packaging/DUAL-ARCHITECTURE-PLAN.md).
 
-## Published release baseline
+## Artifact baseline for the diagnostic prototype
 
-The installation migration uses the maintainer-supplied **6.02.005** artifacts:
+The original installation rehearsal uses the maintainer-supplied **6.02.005** artifacts:
 `NADABAS.6.02.005.xlsm` and `NADABAS.XLAM`. Their measured sizes and SHA-256
 hashes are recorded in [releases/6.02.005.json](releases/6.02.005.json).
 See the [baseline evidence and update procedure](../docs/operations/release-6.02.005.qmd).

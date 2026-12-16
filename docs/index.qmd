@@ -18,6 +18,8 @@ testing in supported NADABAS installations.
 
 ## Start here
 
+- For stable downloads and instructions for invited pilot testers, see
+  [installation and updates](operations/index.qmd).
 - [Getting started](developer-guide/getting-started.md) introduces the source
   layout and local validation workflow.
 - [Export VBA](developer-guide/export-vba.md) explains how to create a complete
@@ -42,8 +44,6 @@ testing in supported NADABAS installations.
   between Excel, VBA, and external services.
 - [Reference](reference/index.qmd) will provide exact, source-verified component
   and interface details.
-- [Operations](operations/index.qmd) will cover administration, diagnostics,
-  backup, restore, and release activities.
 
 ## Documentation roadmap
 

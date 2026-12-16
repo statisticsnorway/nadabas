@@ -1,6 +1,8 @@
-# Install NADABAS for Excel
+# Install NADABAS for Excel in the earlier full-installer update trial
 
-**NADABAS 6.02.015 · Installer 6.2.15.1**
+These instructions apply to Setup **6.2.15.1**, which installs workbook
+version **6.02.015** directly. For the two-PC trial that starts on **6.02.014**,
+follow the [compact workbook pilot guide](COMPACT-WORKBOOK-PILOT.md).
 
 1. Save your work and close all Excel windows.
 2. Run **NADABAS-6.2.15.1-Setup.exe** using the Windows account you use for Excel.
