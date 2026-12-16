@@ -7,5 +7,6 @@
   <ItemGroup>
     <Compile Include="../../src/Nadabas.PackageUpdate/RuntimeCache.cs" Link="RuntimeCache.cs" />
     <Compile Include="../../src/Nadabas.PackageUpdate/PackageRules.cs" Link="PackageRules.cs" />
+    <Compile Include="../../src/Shared/PackageVersion.cs" Link="PackageVersion.cs" />
   </ItemGroup>
 </Project>
