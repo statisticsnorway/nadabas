@@ -44,7 +44,7 @@ namespace Nadabas.ExcelStartup
             var check = WorkbookPilotStore.Plain(Path.Combine(store.Cache, "last-check"));
             FileStream gate;
             try { gate = new FileStream(check, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None); }
-            catch (IOException) { return new() { Status = "checking" }; }
+            catch (IOException error) when ((error.HResult & 0xffff) is 32 or 33) { return new() { Status = "checking" }; }
             using (gate)
             {
                 if (!manual && gate.Length == sizeof(long))
@@ -61,17 +61,35 @@ namespace Nadabas.ExcelStartup
                 deadline.CancelAfter(TimeSpan.FromMinutes(2));
                 using var http = new HttpClient(FrameworkReleaseCheck.CreateHandler(ServicePointManager.SecurityProtocol));
                 http.DefaultRequestHeaders.UserAgent.ParseAdd("NADABAS-Workbook/1");
-                var receipt = await ReleaseTransport.ReadBounded(http, new Uri(WorkbookRelease.DirectoryUrl + WorkbookRelease.Receipt), 1024, deadline.Token).ConfigureAwait(false);
-                var release = WorkbookRelease.Read(receipt, keys);
-                if (release.Version == state.blocked) return new() { Status = "blocked", Version = release.Version };
-                if (Version.Parse(release.Version) <= Version.Parse(state.active) || !MayActivate(release.Version))
-                    return new() { Status = "up-to-date" };
-                var bytes = await ReleaseTransport.ReadBounded(http, new Uri(WorkbookRelease.DirectoryUrl + "NADABAS.xlam"), release.Length, deadline.Token).ConfigureAwait(false);
-                UpdatePolicy.Read().RequireAllowed(manual, release.Version);
-                var verifier = new FrameworkPackageClient(root);
-                store.Stage(receipt, bytes, path => verifier.VerifyWorkbookPublisher(path, deadline.Token));
-                var pending = store.Status().pending;
-                return pending == "" ? new() { Status = "up-to-date" } : new() { Status = "ready", Version = pending };
+                // Only a fixed stage code reaches the UI. Exceptions can contain
+                // private paths, proxy details or signed redirect URLs.
+                string failure = "receipt-download";
+                try
+                {
+                    var receipt = await ReleaseTransport.ReadBounded(http, new Uri(WorkbookRelease.DirectoryUrl + WorkbookRelease.Receipt), 1024, deadline.Token).ConfigureAwait(false);
+                    failure = "release-invalid";
+                    var release = WorkbookRelease.Read(receipt, keys);
+                    if (release.Version == state.blocked) return new() { Status = "blocked", Version = release.Version };
+                    if (Version.Parse(release.Version) <= Version.Parse(state.active) || !MayActivate(release.Version))
+                        return new() { Status = "up-to-date" };
+                    failure = "workbook-download";
+                    var bytes = await ReleaseTransport.ReadBounded(http, new Uri(WorkbookRelease.DirectoryUrl + "NADABAS.xlam"), release.Length, deadline.Token).ConfigureAwait(false);
+                    failure = "local-failed";
+                    UpdatePolicy.Read().RequireAllowed(manual, release.Version);
+                    var verifier = new FrameworkPackageClient(root);
+                    store.Stage(receipt, bytes, path =>
+                    {
+                        failure = "publisher-failed";
+                        verifier.VerifyWorkbookPublisher(path, deadline.Token);
+                        failure = "local-failed";
+                    });
+                    var pending = store.Status().pending;
+                    return pending == "" ? new() { Status = "up-to-date" } : new() { Status = "ready", Version = pending };
+                }
+                catch (Exception) when (!token.IsCancellationRequested)
+                {
+                    return new() { Status = failure };
+                }
             }
         }
     }

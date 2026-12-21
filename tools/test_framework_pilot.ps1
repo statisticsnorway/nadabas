@@ -49,7 +49,7 @@ New-Item -ItemType Directory -Path $profile -Force | Out-Null
 New-Item -Path $options -Force | Out-Null
 New-ItemProperty $options OPEN -Value 'unrelated.xll' | Out-Null
 $remove = Join-Path $root 'unins000.exe'
-if ($record.packageVersion -in @('6.2.13.1','6.2.14.1','6.2.14.2','6.2.14.4','6.2.15.1')) {
+if ($record.packageVersion -in @('6.2.13.1','6.2.14.1','6.2.14.2','6.2.14.4','6.2.14.5','6.2.15.1')) {
     $public = @($record.installers | Where-Object variant -eq 'package')[0]
     $metadata = (Get-Item -LiteralPath $public.file).VersionInfo
     Check 'public product name, version and installer filename' (
@@ -102,7 +102,7 @@ if ($CheckInstalledExcel) {
 foreach ($arch in @('x86','x64')) {
     $first = @("/TESTEXCELARCH=$arch", '/NADABASLANG=4')
     Invoke-TestSetup $setup $first $true
-    if ($record.packageVersion -in @('6.2.13.1','6.2.14.1','6.2.14.2','6.2.14.4','6.2.15.1')) {
+    if ($record.packageVersion -in @('6.2.13.1','6.2.14.1','6.2.14.2','6.2.14.4','6.2.14.5','6.2.15.1')) {
         Check "$arch new install uses new directory, retains license and reports the package version" (
             (Get-ItemPropertyValue $uninstall InstallLocation).TrimEnd('\') -eq $root -and
             (Get-ItemPropertyValue $uninstall DisplayVersion) -ceq $record.packageVersion -and
@@ -142,6 +142,23 @@ foreach ($arch in @('x86','x64')) {
         }
         Check "$arch earlier signed pilot upgraded in place" ((Get-FileHash $xll).Hash -eq (Get-FileHash (Join-Path $dir "payload/$arch.xll")).Hash -and
             (Get-FileHash (Join-Path $root 'NADABAS.xlam')).Hash -eq $record.workbookSha256)
+        if ($record.packageVersion -eq '6.2.14.5' -and
+            (Get-FileHash -LiteralPath $earlierHelper).Hash -eq '3BF4C20FEFCA93C32F0020978B05D3B766E5019306BE24BE0F072CFCF9CBFF4E') {
+            Copy-Item -LiteralPath (Join-Path $PreviousSignedPayload "$arch.xll") -Destination $xll -Force
+            Copy-Item -LiteralPath $earlierHelper -Destination $installedHelper -Force
+            Remove-Item -LiteralPath $uninstall
+            [IO.File]::AppendAllText($installedHelper, 'changed helper fixture')
+            Invoke-TestSetup $setup $first $false
+            Check "$arch missing registration and changed helper refused" (-not (Test-Path $uninstall))
+            Copy-Item -LiteralPath $earlierHelper -Destination $installedHelper -Force
+            Set-ItemProperty $options OPEN1 -Value 'unrelated-other.xll'
+            Invoke-TestSetup $setup $first $false
+            Check "$arch missing registration requires matching Excel entry" ((Get-ItemPropertyValue $options OPEN1) -eq 'unrelated-other.xll')
+            Set-ItemProperty $options OPEN1 -Value $active
+            Invoke-TestSetup $setup $first $true
+            Check "$arch original pilot registration repaired" ((Get-ItemPropertyValue $uninstall DisplayVersion) -eq '6.2.14.5' -and
+                (Get-FileHash $installedHelper).Hash -eq $record.updateHelperSha256 -and (Get-ItemPropertyValue $options OPEN1) -eq $active)
+        }
     }
     $other = if ($arch -eq 'x86') { 'x64' } else { 'x86' }
     Invoke-TestSetup $movedSetup @("/TESTEXCELARCH=$other") $false

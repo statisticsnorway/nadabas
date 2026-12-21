@@ -11,6 +11,15 @@ internal static class Program
     {
         try
         {
+#if NADABAS_PILOT_REPAIR
+            if (args.Length == 3 && args[0] == "verify-approved-workbook")
+            {
+                using var lease = File.OpenRead(args[2]);
+                Nadabas.PackageUpdate.WorkbookPilotApproval.VerifyFile(lease);
+                Console.WriteLine("pilot-workbook-approved");
+                return 0;
+            }
+#endif
             if (args.Length == 3 && args[0] == "verify-workbook")
             {
                 using var lease = File.OpenRead(args[2]);

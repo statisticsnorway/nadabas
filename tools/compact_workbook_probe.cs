@@ -38,7 +38,7 @@ internal sealed class CompactWorkbookProbe
         }
     }
 
-    private void Rehearse(string root, bool interrupt)
+    private void Rehearse(string root, bool interrupt, string approvalMode)
     {
         if (Directory.Exists(root)) throw new IOException("Use a new fixture");
         Directory.CreateDirectory(Path.Combine(root, "updater"));
@@ -47,10 +47,25 @@ internal sealed class CompactWorkbookProbe
         File.Copy(Path.Combine(Path.GetDirectoryName(baseline), helper), Path.Combine(root, "updater", helper));
         var store = storeType.GetConstructors(Instance)[0].Invoke(new object[] { root, "6.02.014", keys });
         var client = clientType.GetConstructors(Instance)[0].Invoke(new object[] { root });
-        Action<string> verify = path => clientType.GetMethod("VerifyWorkbookPublisher", Instance)
+        string method = approvalMode == "original" ? "VerifyWorkbookPublisher" : "VerifyPilotApproval";
+        Action<string> verify = path => clientType.GetMethod(method, Instance)
             .Invoke(client, new object[] { path, CancellationToken.None });
         Action stage = () => storeType.GetMethod("Stage", Instance).Invoke(store, new object[] { receipt, bytes, verify });
         Check(root, "6.02.014", true);
+        if (approvalMode == "unsigned")
+        {
+            // Exercise the actual no-SIP branch without changing provider registration.
+            try { stage(); }
+            catch (TargetInvocationException error)
+            {
+                if (!(error.GetBaseException() is IOException) ||
+                    !error.GetBaseException().Message.StartsWith("Authenticode validation failed:")) throw;
+                Check(root, "6.02.014", true);
+                Console.WriteLine("{0}-bit host rejected an unsigned approval helper", IntPtr.Size * 8);
+                return;
+            }
+            throw new IOException("Unsigned helper was accepted.");
+        }
         stage();
         Check(root, "6.02.015", !interrupt);
         if (!interrupt) File.WriteAllText(Path.Combine(root, "workbook-restore.request"), "");
@@ -59,13 +74,54 @@ internal sealed class CompactWorkbookProbe
         Check(root, "6.02.014", true);
     }
 
+    private void CheckRepair(string root)
+    {
+        var approval = clientType.Assembly.GetType("Nadabas.PackageUpdate.WorkbookPilotApproval", true);
+        var verify = approval.GetMethod("VerifyFile", Static);
+        using (var valid = new MemoryStream(bytes)) verify.Invoke(null, new object[] { valid });
+        var changed = (byte[])bytes.Clone();
+        changed[0] ^= 1;
+        try
+        {
+            using (var invalid = new MemoryStream(changed)) verify.Invoke(null, new object[] { invalid });
+            throw new Exception("The in-process check accepted a changed workbook.");
+        }
+        catch (TargetInvocationException error)
+        {
+            if (!(error.GetBaseException() is IOException)) throw;
+        }
+
+        // Only the disposable copy is modified. A different helper must fail
+        // before Windows publisher verification, even if it was once signed.
+        var client = clientType.GetConstructors(Instance)[0].Invoke(new object[] { root });
+        File.AppendAllText(Path.Combine(root, "updater", "Nadabas.PackageUpdate.exe"), "test");
+        try
+        {
+            clientType.GetMethod("VerifyPilotApproval", Instance)
+                .Invoke(client, new object[] { baseline, CancellationToken.None });
+            throw new Exception("The approval accepted a changed helper.");
+        }
+        catch (TargetInvocationException error)
+        {
+            if (error.GetBaseException().Message != "The installed update helper has changed.") throw;
+        }
+        Console.WriteLine("{0}-bit host verified the pilot digest and refused changed workbook and helper copies", IntPtr.Size * 8);
+    }
+
     private static int Main(string[] args)
     {
         try
         {
             var test = new CompactWorkbookProbe(args[0], args[1], args[2]);
-            test.Rehearse(args[3], false);
-            test.Rehearse(args[3] + "-interrupted", true);
+            test.Rehearse(args[3], false, "original");
+            test.Rehearse(args[3] + "-interrupted", true, "original");
+            if (args.Length > 4 && args[4] != "original")
+            {
+                test.Rehearse(args[3] + "-approval", false, args[4]);
+                test.CheckRepair(args[3] + "-approval");
+                if (args[4] == "signed")
+                    test.Rehearse(args[3] + "-approval-interrupted", true, args[4]);
+            }
             return 0;
         }
         catch (Exception error) { Console.Error.WriteLine(error); return 1; }

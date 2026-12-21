@@ -36,6 +36,18 @@ internal sealed class FrameworkPackageClient
 #if NADABAS_COMPACT
     internal void VerifyWorkbookPublisher(string path, CancellationToken token)
     {
+#if NADABAS_PILOT_REPAIR
+        // A registered Office provider must accept the workbook. A failed
+        // signature check must never select the no-provider approval path.
+        bool hasLocalProvider = HasOfficeProvider(Microsoft.Win32.RegistryView.Default);
+        bool canUseNativeProvider = Environment.Is64BitOperatingSystem && !Environment.Is64BitProcess &&
+            HasOfficeProvider(Microsoft.Win32.RegistryView.Registry64);
+        if (!hasLocalProvider && !canUseNativeProvider)
+        {
+            VerifyPilotApproval(path, token);
+            return;
+        }
+#endif
         try { Nadabas.PackageUpdate.PublisherTrust.Verify(path); }
         catch (IOException) when (Environment.Is64BitOperatingSystem && !Environment.Is64BitProcess)
         {
@@ -45,6 +57,28 @@ internal sealed class FrameworkPackageClient
                 throw new IOException("Windows could not verify the workbook publisher.");
         }
     }
+#if NADABAS_PILOT_REPAIR
+    private static bool HasOfficeProvider(Microsoft.Win32.RegistryView view)
+    {
+        using var machine = Microsoft.Win32.RegistryKey.OpenBaseKey(Microsoft.Win32.RegistryHive.LocalMachine, view);
+        using var provider = machine.OpenSubKey(
+            @"SOFTWARE\Microsoft\Cryptography\OID\EncodingType 0\CryptSIPDllIsMyFileType2\{6E64D5BD-CEB0-4B66-B4A0-15AC71775C48}");
+        return provider != null;
+    }
+
+    private void VerifyPilotApproval(string path, CancellationToken token)
+    {
+        // The build checks the helper's approval before pinning its signed bytes.
+        // Some Office policies prohibit starting a child process from Excel.
+        token.ThrowIfCancellationRequested();
+        using var helper = OpenHelper();
+        RequireHelperHash(helper);
+        Nadabas.PackageUpdate.PublisherTrust.Verify(helper.Name);
+        token.ThrowIfCancellationRequested();
+        using var book = File.OpenRead(path);
+        Nadabas.PackageUpdate.WorkbookPilotApproval.VerifyFile(book);
+    }
+#endif
 #endif
 
     internal bool CanRestart()
@@ -67,19 +101,29 @@ internal sealed class FrameworkPackageClient
             throw new IOException("The updater did not acknowledge the Excel restart.");
     }
 
-    private string Run(string command, string suffix, CancellationToken token)
+    private FileStream OpenHelper()
     {
-        token.ThrowIfCancellationRequested();
         var path = Path.Combine(root, "updater", "Nadabas.PackageUpdate.exe");
         StartupPayload.RequirePlainPath(path);
-        using var lease = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        return new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+    }
+
+    private static void RequireHelperHash(FileStream lease)
+    {
         using var sha = SHA256.Create();
         var actual = BitConverter.ToString(sha.ComputeHash(lease)).Replace("-", "");
         var expected = typeof(FrameworkPackageClient).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
             .Single(a => a.Key == "NadabasUpdateHelperSha256").Value;
         if (!string.Equals(actual, expected, StringComparison.OrdinalIgnoreCase))
             throw new IOException("The installed update helper has changed.");
-        var start = new ProcessStartInfo(path, command + " \"" + root + "\"" + suffix)
+    }
+
+    private string Run(string command, string suffix, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        using var lease = OpenHelper();
+        RequireHelperHash(lease);
+        var start = new ProcessStartInfo(lease.Name, command + " \"" + root + "\"" + suffix)
         {
             UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true
         };

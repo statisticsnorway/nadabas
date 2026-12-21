@@ -78,7 +78,7 @@ if (args.Length == 1 && args[0] == "new-key")
     }
     return;
 }
-if (args.Length == 2 && args[0] == "verify-workbook")
+if (args.Length == 2 && args[0] is "verify-workbook" or "verify-pilot-approval")
 {
     var directory = PackageRules.SafePath(args[1]);
     var proof = PackageRules.SafePath(Path.Combine(directory, WorkbookRelease.Receipt));
@@ -87,6 +87,8 @@ if (args.Length == 2 && args[0] == "verify-workbook")
     if (new FileInfo(proof).Length > 1024 || lease.Length > WorkbookRelease.MaxBytes) throw new IOException("Pilot asset too large.");
     var release = WorkbookRelease.Read(File.ReadAllBytes(proof), UpdateChannel.Bundled().TrustedKeys());
     release.Verify(File.ReadAllBytes(path));
+    if (args[0] == "verify-pilot-approval")
+        WorkbookPilotApproval.RequireRelease(release.Version, release.Hash);
     PublisherTrust.Verify(path);
     Console.WriteLine("Verified workbook release " + release.Version);
     return;
@@ -102,11 +104,11 @@ if (args.Length == 5 && args[0] is "prepare-feed" or "prepare-workbook")
     if (Directory.Exists(output) || File.Exists(output)) throw new IOException("Output must be new.");
     using var lease = File.OpenRead(installer);
     var workbook = args[0] == "prepare-workbook";
-    var version = workbook ? "6.02.015" : PackageJob.VerifyPackage(installer, false);
+    var version = workbook ? WorkbookPilotApproval.Version : PackageJob.VerifyPackage(installer, false);
     if (workbook)
     {
         if (tag != WorkbookRelease.Tag || lease.Length > WorkbookRelease.MaxBytes ||
-            Convert.ToHexString(SHA256.HashData(lease)) != "B7C2C0CF38EC66BFCF8220CE86DDB06D3870D6149DE7EA63A3281FED4756402F")
+            Convert.ToHexString(SHA256.HashData(lease)) != WorkbookPilotApproval.Hash)
             throw new IOException("Use the approved 6.02.015 workbook and the dedicated compact pilot tag.");
         PublisherTrust.Verify(installer);
     }

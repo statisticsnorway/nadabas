@@ -2,8 +2,10 @@
 
 ## Install and update
 
-Ask the pilot coordinator for the signed **NADABAS-6.2.14.4-Setup.exe**
-(4.64 MB). One package selects the startup component for 32-bit or 64-bit
+Ask the pilot coordinator for the signed Setup assigned to your PC.
+The original pilot uses 6.2.14.4. The 6.2.14.5 repair targets PCs where
+Windows cannot check Office signatures. Use it only after the coordinator
+has supplied the signed build. One package selects the startup component for 32-bit or 64-bit
 Excel. Setup requires .NET Framework 4.8. If it is missing, Setup offers
 Microsoft's download page and checks again when you select **Next**. Local IT
 can provide .NET Framework 4.8 offline.
@@ -15,7 +17,9 @@ can provide .NET Framework 4.8 offline.
    [6.02.015 pre-release](https://github.com/statisticsnorway/nadabas/releases/tag/compact-workbook-pilot-02).
    Obtain Setup from the coordinator. Excel fetches the two pre-release files itself.
 3. When the update is ready, save your work and close any other Excel sessions.
-   Select **Restart Excel and update NADABAS**.
+   Select **Restart Excel and update NADABAS** or close all Excel windows
+   normally and open Excel again. The second option also works when Office
+   cannot launch the restart helper, provided the update is already staged.
 4. When Excel reopens, confirm **6.02.015** in **NADABAS > About**.
 
 ## Restore 6.02.014
@@ -27,7 +31,89 @@ can provide .NET Framework 4.8 offline.
 Restore works offline and pauses pilot updates. Workbooks and databases are
 outside the installation and update folders.
 
-## Prepare locally
+## Verify the repair on an affected PC
+
+1. Record the installed version and whether the original helper verifies
+   its own Windows signature and the published 6.02.015 workbook. A successful
+   Windows check with an unsuccessful Office check helps isolate the provider.
+   Keep the PC's existing Office and Windows security settings.
+2. Close Excel and install the signed 6.2.14.5 repair over 6.2.14.4 as the
+   same Windows user. If the uninstall entry is missing, Setup checks for the
+   original Excel startup entry, installation log and exact 6.2.14.4 files
+   in the standard installation folder before repairing it.
+3. On a PC still running 6.02.014, select **Check for updates** to bypass
+   the previous check interval. Wait for the signed update, restart Excel,
+   verify 6.02.015 and follow **Restore 6.02.014** above. Record the exact
+   message if a check fails. An existing cache may already contain an
+   approved update.
+
+## Prepare the 6.2.14.5 repair
+
+Use the existing 6.02.014 baseline and a local copy of both published
+6.02.015 assets. On the release workstation, build with
+`tools/build_framework_pilot.ps1 -PackageVersion 6.2.14.5 -WorkbookReleaseDirectory <assets>`
+and the usual workbook, compiler, fresh output directory and signing arguments.
+The build checks the Office publisher, the two Ed25519 signatures, the version
+and the approved workbook digest before signing. Reuse the published pilot tag.
+
+The repair accepts only the approved 6.02.015 update, including during cache
+activation. Where an Office signature provider is available, Windows verifies
+the Office publisher. A 32-bit client can also use the native Windows verifier.
+When neither applicable registry view has the Office Open XML provider,
+the loader verifies the helper's pinned SHA-256 and SSB Authenticode signature.
+The release build checks that the helper recognizes the approved workbook
+before pinning the helper. The loader checks the exact workbook bytes against
+the same compiled approval in process. This path reads the signed helper
+without launching it. A failed Office signature verification never triggers
+this alternative.
+Excel's macro policy still applies. Both the release record and the workbook
+must pass Ed25519 verification. The Office publisher check for a PC without
+the provider takes place on the release workstation before signing the repair.
+This approval covers one pilot release. A future update needs its own approval.
+
+Run `tools/test_framework_pilot.ps1` with `-PreviousSignedPayload` pointing
+to the original signed 6.2.14.4 payload. Run `tools/test_compact_workbook.ps1`
+against the signed repair to exercise the approval path in both process
+architectures. An unsigned build must fail the Windows publisher check on
+this path. Repeat the desktop steps on a PC without the Office provider.
+
+## Deployment differences to test before general release
+
+Keep one signed set of release files and the same verification requirements
+across deployment methods. A country may require IT to control which version
+is available. Never change machine policy, trust a publisher on the user's
+behalf, add a trusted directory or remove internet markings to make a check
+pass. Excel can still block [downloaded add-ins](https://learn.microsoft.com/en-us/microsoft-365-apps/security/internet-macros-blocked).
+
+| Environment | Pilot acceptance test |
+| --- | --- |
+| Standard user, Office SIP absent | Verify both workbook signatures on the release PC. On the desktop, check automatic staging, normal close and reopen, version confirmation and recovery with 32-bit and 64-bit Excel. |
+| Office SIP present | Check the publisher through the appropriate Windows provider. Reject an invalid signature. With 32-bit Excel the native Windows retry can require a child process. |
+| Office cannot start child processes | With no applicable SIP, verify staging without starting the helper. Close Excel normally. Test the message when automatic restart is unavailable. Keep [Defender rules](https://learn.microsoft.com/en-us/defender-endpoint/attack-surface-reduction-rules-reference) in force. |
+| GitHub, proxy or certificate service unavailable | Retain the working version. Record which check failed. Test offline restart after successful staging separately from first-time verification without a network. |
+| Managed or offline deployment | Check the [update policy](AUTOMATIC-UPDATES.md#it-policy-and-user-preference), including disabled downloads and a version pin. Today IT can distribute an approved signed Setup. Import of workbook-only releases from IT media is proposed work. |
+
+### Candidate for future releases
+
+Move the per-version approval out of the installer. Evaluate a timestamped,
+SSB-signed [Windows catalog](https://learn.microsoft.com/en-us/windows-hardware/drivers/install/catalog-files)
+covering the exact signed release record. The record already binds the workbook
+version, size, SHA-256 and Ed25519 signature. Check the VBA publisher with
+[Office SIP](https://www.microsoft.com/en-us/download/details.aspx?id=56617)
+on the release workstation before approving the record. On the client verify
+both the pinned catalog signer and [membership of the actual record](https://learn.microsoft.com/en-us/windows/win32/api/wintrust/ns-wintrust-wintrust_catalog_info).
+Check the release record and workbook signatures independently. A catalog hash
+match alone proves no publisher identity.
+
+Use the same verifier for GitHub and a future IT-supplied copy. Test a signed
+catalog on restricted clients, including unavailable revocation services, key
+rotation, mismatched releases and replay of an older release. Define freshness
+and rollback rules using [TUF guidance](https://theupdateframework.io/docs/metadata/).
+Prove two consecutive workbook updates on the same installation before making
+this the distribution format. The current pilot uses only the two existing
+assets and its fixed approval.
+
+## Prepare the original 6.2.14.4 pilot
 
 1. Build from the reviewed SSH-signed commit with
    `tools/build_framework_pilot.ps1 -PackageVersion 6.2.14.4`, the approved

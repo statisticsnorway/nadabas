@@ -23,6 +23,9 @@
     <DefineConstants>$(DefineConstants);NADABAS_COMPACT</DefineConstants>
     <ExcelAddInInclude>Chaos.NaCl.dll</ExcelAddInInclude>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(CompactWorkbookPilot)' == 'true' and '$(WorkbookPilotRepair)' == 'true'">
+    <DefineConstants>$(DefineConstants);NADABAS_PILOT_REPAIR</DefineConstants>
+  </PropertyGroup>
   <ItemGroup Condition="'$(CompactWorkbookPilot)' == 'true'">
     <Compile Include="../Shared/Workbook*.cs;../Shared/ReleaseTransport.cs;../Shared/ReleaseKeys.cs;../Shared/PackageVersion.cs;../Nadabas.PackageUpdate/UpdatePolicy.cs" />
     <EmbeddedResource Include="../Nadabas.PackageUpdate/update-channel.json" LogicalName="Nadabas.UpdateChannel.json" />

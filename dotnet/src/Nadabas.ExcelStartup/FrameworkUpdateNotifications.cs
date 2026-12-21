@@ -104,7 +104,11 @@ internal sealed class FrameworkUpdateNotifications : IDisposable
         FrameworkDownloadStatus result;
         try { result = await Task.Run(() => packages.Check(manual, token), token).ConfigureAwait(false); }
         catch (Exception) when (token.IsCancellationRequested) { return; }
+#if NADABAS_COMPACT
+        catch (Exception) { result = new FrameworkDownloadStatus { Status = "local-failed" }; }
+#else
         catch (Exception) { result = new FrameworkDownloadStatus { Status = "failed" }; }
+#endif
         if (token.IsCancellationRequested) return;
         ExcelAsyncUtil.QueueAsMacro(() =>
         {
@@ -115,7 +119,9 @@ internal sealed class FrameworkUpdateNotifications : IDisposable
             bool ready = result.Status == "ready";
             string key = ready ? "ready" : result.Status switch
             {
-                "paused" => "paused", "blocked" => "blocked", "up-to-date" => "current", "disabled" => "disabled", "checking" => "checking", _ => "unavailable"
+                "paused" => "paused", "blocked" => "blocked", "up-to-date" => "current", "disabled" => "disabled", "checking" => "checking",
+                "receipt-download" or "workbook-download" or "release-invalid" or "publisher-failed" or "local-failed" => result.Status,
+                _ => "unavailable"
             };
             Display(Text(key) + (ready && result.Version != null ? " (" + result.Version + ")" : ""), ready);
         });
@@ -141,7 +147,16 @@ internal sealed class FrameworkUpdateNotifications : IDisposable
         }
         catch (Exception)
         {
-            if (!disposed) ExcelAsyncUtil.QueueAsMacro(() => { restarting = false; if (!disposed) Display(Text("restartFailed"), true); });
+            if (!disposed) ExcelAsyncUtil.QueueAsMacro(() =>
+            {
+                restarting = false;
+                if (disposed) return;
+#if NADABAS_PILOT_REPAIR
+                Display(Text("restartFailed"), false);
+#else
+                Display(Text("restartFailed"), true);
+#endif
+            });
         }
     }
 #else
@@ -225,18 +240,31 @@ internal sealed class FrameworkUpdateNotifications : IDisposable
         int index = code switch { "4" => 1, "5" => 2, "6" => 3, _ => 0 };
         return key switch
         {
+            "receipt-download" => new[] { "Could not download the update details from GitHub. Try again later.", "Impossible de télécharger les informations de mise à jour depuis GitHub. Réessayez plus tard.", "Não foi possível transferir os detalhes da atualização do GitHub. Tente mais tarde.", "Rincian pembaruan dari GitHub gagal diunduh. Coba lagi nanti." }[index],
+            "workbook-download" => new[] { "Could not download the Excel add-in. Try again later.", "Impossible de télécharger le complément Excel. Réessayez plus tard.", "Não foi possível transferir o suplemento do Excel. Tente mais tarde.", "Add-in Excel gagal diunduh. Coba lagi nanti." }[index],
+            "release-invalid" => new[] { "The update failed its integrity check. Contact support.", "Échec du contrôle d’intégrité de la mise à jour. Contactez l’assistance.", "A verificação de integridade da atualização falhou. Contacte o suporte.", "Pemeriksaan integritas pembaruan gagal. Hubungi dukungan." }[index],
+            "publisher-failed" => new[] { "Windows could not verify the update publisher. Contact support.", "Windows n’a pas pu vérifier l’éditeur de la mise à jour. Contactez l’assistance.", "O Windows não conseguiu verificar o editor da atualização. Contacte o suporte.", "Windows tidak dapat memverifikasi penerbit pembaruan. Hubungi dukungan." }[index],
+            "local-failed" => new[] { "NADABAS could not verify or save the update on this PC. Contact support.", "NADABAS n’a pas pu vérifier ou enregistrer la mise à jour sur ce PC. Contactez l’assistance.", "O NADABAS não conseguiu verificar ou guardar a atualização neste PC. Contacte o suporte.", "NADABAS tidak dapat memverifikasi atau menyimpan pembaruan di PC ini. Hubungi dukungan." }[index],
             "checking" => new[] { "Checking GitHub. You can keep working in Excel.", "Vérification sur GitHub. Vous pouvez continuer à utiliser Excel.", "A verificar no GitHub. Pode continuar a trabalhar no Excel.", "Memeriksa GitHub. Anda dapat terus menggunakan Excel." }[index],
             "format" => new[] { "GitHub replied, but the published version could not be read.", "GitHub a répondu, mais la version publiée est illisible.", "O GitHub respondeu, mas não foi possível ler a versão publicada.", "GitHub merespons, tetapi versi yang diterbitkan tidak dapat dibaca." }[index],
             "unavailable" => new[] { "Could not retrieve the release from GitHub. Try again later.", "Impossible de récupérer la version sur GitHub. Réessayez plus tard.", "Não foi possível obter a versão no GitHub. Tente novamente mais tarde.", "Rilis tidak dapat diambil dari GitHub. Coba lagi nanti." }[index],
             "current" => new[] { "No newer NADABAS version is published.", "Aucune version plus récente de NADABAS n’est publiée.", "Não existe uma versão mais recente do NADABAS publicada.", "Belum ada versi NADABAS yang lebih baru." }[index],
             "newer" => new[] { "A newer NADABAS version is available.", "Une nouvelle version de NADABAS est disponible.", "Está disponível uma nova versão do NADABAS.", "Versi NADABAS yang lebih baru tersedia." }[index],
             "versions" => new[] { "Installed: {0}\nPublished: {1}", "Version installée : {0}\nVersion publiée : {1}", "Versão instalada: {0}\nVersão publicada: {1}", "Versi terpasang: {0}\nVersi yang diterbitkan: {1}" }[index],
-            "paused" => new[] { "Pilot updates are paused after recovery.", "Les mises � jour pilotes sont suspendues apr�s la restauration.", "As atualiza��es piloto est�o pausadas ap�s a recupera��o.", "Pembaruan pilot dijeda setelah pemulihan." }[index],
-            "blocked" => new[] { "The previous version was retained after an unsuccessful update.", "La version pr�c�dente a �t� conserv�e apr�s un �chec de mise � jour.", "A vers�o anterior foi mantida ap�s uma falha na atualiza��o.", "Versi sebelumnya dipertahankan setelah pembaruan gagal." }[index],
+            "paused" => new[] { "Pilot updates are paused after recovery.", "Les mises à jour pilotes sont suspendues après la restauration.", "As atualizações piloto estão pausadas após a recuperação.", "Pembaruan pilot dijeda setelah pemulihan." }[index],
+            "blocked" => new[] { "The previous version was retained after an unsuccessful update.", "La version précédente a été conservée après un échec de mise à jour.", "A versão anterior foi mantida após uma falha na atualização.", "Versi sebelumnya dipertahankan setelah pembaruan gagal." }[index],
+#if NADABAS_PILOT_REPAIR
+            "ready" => new[] { "The signed update is ready. You can also save your work, close all Excel windows and reopen Excel later.", "La mise à jour signée est prête. Vous pouvez aussi enregistrer votre travail, fermer toutes les fenêtres Excel et rouvrir Excel plus tard.", "A atualização assinada está pronta. Também pode guardar o trabalho, fechar todas as janelas do Excel e voltar a abrir o Excel mais tarde.", "Pembaruan bertanda tangan siap. Anda juga dapat menyimpan pekerjaan, menutup semua jendela Excel, lalu membuka kembali Excel nanti." }[index],
+#else
             "ready" => new[] { "The signed update is ready.", "La mise à jour signée est prête.", "A atualização assinada está pronta.", "Pembaruan bertanda tangan siap." }[index],
+#endif
             "restart" => new[] { "Restart Excel and update NADABAS", "Redémarrer Excel et mettre à jour NADABAS", "Reiniciar o Excel e atualizar o NADABAS", "Mulai ulang Excel dan perbarui NADABAS" }[index],
             "saveFirst" => new[] { "Save your work and close other Excel sessions, then select restart.", "Enregistrez votre travail et fermez les autres sessions Excel avant de redémarrer.", "Salve seu trabalho e feche as outras sessões do Excel antes de reiniciar.", "Simpan pekerjaan dan tutup sesi Excel lain sebelum memulai ulang." }[index],
+#if NADABAS_PILOT_REPAIR
+            "restartFailed" => new[] { "Excel could not restart automatically. Save your work, close all Excel windows and reopen Excel to try the update.", "Le redémarrage automatique d’Excel a échoué. Enregistrez votre travail, fermez toutes les fenêtres Excel et rouvrez Excel pour essayer la mise à jour.", "O Excel não conseguiu reiniciar automaticamente. Guarde o trabalho, feche todas as janelas do Excel e volte a abrir o Excel para tentar a atualização.", "Excel tidak dapat dimulai ulang secara otomatis. Simpan pekerjaan, tutup semua jendela Excel, lalu buka kembali Excel untuk mencoba pembaruan." }[index],
+#else
             "restartFailed" => new[] { "Could not prepare the restart. Check the update again.", "Impossible de préparer le redémarrage. Vérifiez à nouveau la mise à jour.", "Não foi possível preparar o reinício. Verifique a atualização novamente.", "Gagal menyiapkan mulai ulang. Periksa pembaruan lagi." }[index],
+#endif
             "disabled" => new[] { "Updates are disabled by policy.", "Les mises à jour sont désactivées par la stratégie.", "As atualizações estão desativadas por política.", "Pembaruan dinonaktifkan oleh kebijakan." }[index],
             "download" => new[] { "Open the NADABAS download page", "Ouvrir la page de téléchargement NADABAS", "Abrir a página de transferências do NADABAS", "Buka halaman unduhan NADABAS" }[index],
             _ => throw new ArgumentOutOfRangeException(nameof(key))

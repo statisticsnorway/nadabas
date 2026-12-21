@@ -2,7 +2,7 @@
 ; by this package. The Framework XLL independently verifies the workbook on open.
 #define FrameworkPilot
 #define FrameworkVbaHandoff
-#if PackageVersion == "6.2.14.4"
+#if (PackageVersion == "6.2.14.4") || (PackageVersion == "6.2.14.5")
   #define CompactPilot
 #endif
 #if (PackageVersion == "6.2.13.1") || (PackageVersion == "6.2.14.1") || defined(UpdateHelperHash)
@@ -172,6 +172,43 @@ begin
 end;
 #endif
 
+#if PackageVersion == "6.2.14.5"
+function IsSignedCompact144(InstalledBook, InstalledDigest: String): Boolean;
+var Expected, Helper: String;
+begin
+  Result := False;
+  if CompareText(InstalledBook, '{#Pilot014WorkbookHash}') <> 0 then Exit;
+  if InstallX86 then Expected := 'DCAF0150DA55BB1C22AAD36DDBE21CF957A53A129F87F5459544F78588B58AD8'
+  else Expected := '3DB1FEB2D4C7D708109E7D9DA1C84B87613ACE5278278836A305308826EFDE06';
+  if CompareText(InstalledDigest, Expected) <> 0 then Exit;
+  Helper := ExpandConstant('{app}\updater\Nadabas.PackageUpdate.exe');
+  CheckLocalPath(Helper);
+  Result := CompareText(GetSHA256OfFile(Helper),
+    '3BF4C20FEFCA93C32F0020978B05D3B766E5019306BE24BE0F072CFCF9CBFF4E') = 0;
+end;
+
+// If the per-user uninstall entry is missing, require the original
+// Excel registration, installation log and all three signed payload hashes.
+function CanRepairCompact144: Boolean;
+var Names: TArrayOfString; I: Integer; Value, Book, LogPath: String;
+begin
+  Result := False;
+  LogPath := ExpandConstant('{app}\unins000.dat');
+  CheckLocalPath(LogPath);
+  if not FileExists(LogPath) then Exit;
+  if not RegGetValueNames(ExcelRegistry, OptionsKey, Names) then Exit;
+  for I := 0 to GetArrayLength(Names) - 1 do
+    if IsOpenName(Names[I]) and RegQueryStringValue(ExcelRegistry, OptionsKey, Names[I], Value)
+      and RefersTo(Value, LoaderPath) then begin
+      Book := ExpandConstant('{app}\NADABAS.xlam');
+      CheckLocalPath(Book);
+      CheckLocalPath(LoaderPath);
+      Result := IsSignedCompact144(GetSHA256OfFile(Book), GetSHA256OfFile(LoaderPath));
+      Exit;
+    end;
+end;
+#endif
+
 procedure VerifyPayload(AllowPreviousPilot: Boolean);
 var Digest, PreviousDigest, Pilot112Digest, Pilot113Digest, InstalledDigest, InstalledBook, Workbook: String;
     ApprovedPrevious: Boolean;
@@ -209,6 +246,9 @@ begin
     if InstallX86 then ApprovedPrevious := CompareText(InstalledDigest, '8B075CC4F48E63C6C9AB3625AA6AA6606E36C4F4C45919B566B20F364C6BED38') = 0
     else ApprovedPrevious := CompareText(InstalledDigest, 'FF7AEDA38FB9D879E0419894DCCE9C9A2A7436F83762BB34633B66E7D0A65C0F') = 0;
 #if (PackageVersion == "6.2.15.1") || defined(CompactPilot)
+#if PackageVersion == "6.2.14.5"
+    if not ApprovedPrevious then ApprovedPrevious := IsSignedCompact144(InstalledBook, InstalledDigest);
+#endif
     if not ApprovedPrevious then begin
       if InstallX86 then ApprovedPrevious := CompareText(InstalledDigest, '8EA750B901F6467DC9241A7B39E03B535614A0A20AE1459184A2C80504ED1F39') = 0
       else ApprovedPrevious := CompareText(InstalledDigest, '3563D78E82F9B2314AA6893F3A3D8C0E4358A0C02BEA0E95E58FF60B5CC34911') = 0;
@@ -262,8 +302,12 @@ begin
       try
         repeat
           if (Item.Name <> '.') and (Item.Name <> '..') then begin
-            if not RegKeyExists(HKCU32, ExpandConstant('Software\Microsoft\Windows\CurrentVersion\Uninstall\{#PackageId}_is1')) then
+            if not RegKeyExists(HKCU32, ExpandConstant('Software\Microsoft\Windows\CurrentVersion\Uninstall\{#PackageId}_is1')) then begin
+#if PackageVersion == "6.2.14.5"
+              if not CanRepairCompact144 then
+#endif
               RaiseException('Another installation or files already exist in ' + Root + '. Contact IT before replacing them.');
+            end;
             VerifyPayload(True);
             Break;
           end;

@@ -3,7 +3,8 @@ param(
     [Parameter(Mandatory)][string]$Workbook,
     [Parameter(Mandatory)][string]$Compiler,
     [Parameter(Mandatory)][string]$Output,
-    [ValidateSet('1.1.1','1.1.3','6.2.13.1','6.2.14.1','6.2.14.2','6.2.14.4','6.2.15.1')][string]$PackageVersion = '6.2.15.1',
+    [ValidateSet('1.1.1','1.1.3','6.2.13.1','6.2.14.1','6.2.14.2','6.2.14.4','6.2.14.5','6.2.15.1')][string]$PackageVersion = '6.2.15.1',
+    [string]$WorkbookReleaseDirectory,
     [string]$Pilot110Payload,
     [string]$Pilot113Payload,
     [string]$AllowedSigners,
@@ -13,8 +14,9 @@ $ErrorActionPreference = 'Stop'
 $repo = Split-Path $PSScriptRoot
 $publisher = 'A70F7882B2F9F5C6D23A22C8AEC70211854B9EAF'
 $digest = 'B51B3689F3391A6951DCB01533D93636BB9EC860FC6ECBE785C070E55EE6789A'
-$compact = $PackageVersion -eq '6.2.14.4'
-$passwordFix = $PackageVersion -in @('6.2.14.1','6.2.14.2','6.2.14.4')
+$repair = $PackageVersion -eq '6.2.14.5'
+$compact = $repair -or $PackageVersion -eq '6.2.14.4'
+$passwordFix = $compact -or $PackageVersion -in @('6.2.14.1','6.2.14.2')
 $automatic = $compact -or $PackageVersion -in @('6.2.14.2','6.2.15.1')
 $workbook015 = $PackageVersion -eq '6.2.15.1'
 $workbookVersion = if ($passwordFix) { '6.02.014' } else { '6.02.013' }
@@ -49,6 +51,12 @@ if (-not [IO.Path]::IsPathFullyQualified($Output) -or (Test-Path -LiteralPath $O
 }
 if ((Get-FileHash -LiteralPath $Workbook).Hash -ne $digest) { throw "Use the approved $workbookVersion NADABAS.xlam." }
 Assert-Publisher $Workbook
+if ($repair) {
+    if (!$WorkbookReleaseDirectory) { throw 'Setup 6.2.14.5 requires the published compact pilot release directory.' }
+    $releasePath = (Resolve-Path -LiteralPath $WorkbookReleaseDirectory).Path
+    & dotnet run --project (Join-Path $repo 'dotnet/tools/Nadabas.FeedSigning') -c Release -p:RestoreLockedMode=true -- verify-pilot-approval $releasePath
+    if ($LASTEXITCODE) { throw 'The approved pilot workbook and its publisher must verify before signing Setup.' }
+}
 $outputDir = (New-Item -ItemType Directory -Path $Output).FullName
 $payload = (New-Item -ItemType Directory -Path (Join-Path $outputDir 'payload')).FullName
 $build = Join-Path $outputDir 'build'
@@ -58,7 +66,7 @@ if ($automatic) {
     $helperProject = Join-Path $repo 'dotnet/src/Nadabas.PackageUpdate'
     $helperOutput = Join-Path $build 'updater'
     if ($compact) {
-        & dotnet build (Join-Path $repo 'dotnet/src/Nadabas.WorkbookRestart') -c Release -p:RestoreLockedMode=true -o $helperOutput
+        & dotnet build (Join-Path $repo 'dotnet/src/Nadabas.WorkbookRestart') -c Release -p:RestoreLockedMode=true "-p:WorkbookPilotRepair=$repair" -o $helperOutput
     } else {
         & dotnet publish $helperProject -c Release -r win-x86 --self-contained true -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -p:DebugType=None -p:FrameworkPackageUpdater=true -o $helperOutput
     }
@@ -71,10 +79,19 @@ if ($automatic) {
         if ($LASTEXITCODE) { throw 'Signing the update helper failed.' }
         Assert-Publisher $helper -Timestamped
     }
-    $helperHash = (Get-FileHash $helper).Hash
+    $helperLease = [IO.File]::OpenRead($helper)
+    try {
+        if ($repair) {
+            $approval = & $helper verify-approved-workbook $outputDir (Join-Path $releasePath 'NADABAS.xlam') | Out-String
+            if ($LASTEXITCODE -ne 0 -or $approval.Trim() -ne 'pilot-workbook-approved') {
+                throw 'The restart helper and the approved pilot release do not agree.'
+            }
+        }
+        $helperHash = (Get-FileHash -InputStream $helperLease -Algorithm SHA256).Hash
+    } finally { $helperLease.Dispose() }
 }
 if (-not ($Pilot110Payload -or $Pilot113Payload)) {
-    & dotnet build (Join-Path $repo 'dotnet/src/Nadabas.ExcelStartup') -c Release -p:FrameworkVbaPrototype=true "-p:FrameworkWorkbook602014=$passwordFix" "-p:FrameworkWorkbook602015=$workbook015" "-p:UpdateHelperHash=$helperHash" "-p:CompactWorkbookPilot=$compact" -p:RestoreLockedMode=true --artifacts-path $build
+    & dotnet build (Join-Path $repo 'dotnet/src/Nadabas.ExcelStartup') -c Release -p:FrameworkVbaPrototype=true "-p:FrameworkWorkbook602014=$passwordFix" "-p:FrameworkWorkbook602015=$workbook015" "-p:UpdateHelperHash=$helperHash" "-p:CompactWorkbookPilot=$compact" "-p:WorkbookPilotRepair=$repair" -p:RestoreLockedMode=true --artifacts-path $build
     if ($LASTEXITCODE) { throw 'Framework startup build failed.' }
 }
 $book = Join-Path $payload 'NADABAS.xlam'

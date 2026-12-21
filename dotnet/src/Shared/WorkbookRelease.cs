@@ -27,6 +27,9 @@ internal sealed class WorkbookRelease
         Length = size;
         Hash = lines[3];
         if (!Regex.IsMatch(Hash, @"\A[0-9A-F]{64}\z")) throw new IOException("Invalid workbook digest.");
+#if NADABAS_PILOT_REPAIR
+        WorkbookPilotApproval.RequireRelease(Version, Hash);
+#endif
         signature = Convert.FromBase64String(lines[4]);
         if (signature.Length != 64) throw new IOException("Invalid workbook signature.");
         publicKey = key;
