@@ -34,7 +34,7 @@ Dim n As Integer
 
 
    For n = 1 To 24
-    If NameFields(n).value <> "" Then
+    If Len(NameFields(n).value) <> 0 Then
        Set gv = New clsGlobalVar
        gv.name = NameFields(n).value
        gv.value = ValueFields(n).value

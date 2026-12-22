@@ -52,7 +52,7 @@ Dim ExchLinksRange As Range
 
 
 
-   If testDBLinksRange(wb) = False Then
+   If TestDBLinksRange(wb) = False Then
       wbdata.wbHasDBLinks = False
       Exit Sub
    Else
@@ -64,7 +64,7 @@ Dim ExchLinksRange As Range
         Else
             TestGetAndPut wbdata, DBLinksRange    ' test of dblinks has GetDB or PutDB etc
             If TestExchLinksRange(wb) Then
-               Set ExchLinksRange = getExchLinksRange(wb)
+               Set ExchLinksRange = GetExchLinksRange(wb)
                 TestExchGetAndPut wbdata, ExchLinksRange
             End If
             StartUpBook = False
@@ -172,7 +172,7 @@ Dim wbdata As clsWBData
     NameBeforeSave = wb.fullname
     If Not NadabasIsSleeping Then
 
-        testTrace_close GetWorkBookName(wb)  ' in case this is trace workbook, just make sure trace is set to off
+        TestTrace_Close GetWorkBookName(wb)  ' in case this is trace workbook, just make sure trace is set to off
 
         If Not wbdata Is Nothing Then
             If wbdata.ReadOnly Then
@@ -208,7 +208,7 @@ Dim DBLinksRange As Range
     NameBeforeSave = wb.fullname
     If NadabasIsSleeping Then Exit Sub
 
-    If testDBLinksRange(wb) Then
+    If TestDBLinksRange(wb) Then
         Set DBLinksRange = GetDBLinksRange(wb)
       If DBLinksRange.Worksheet.Visible = xlSheetVisible Then
          If TestDefinitions(wb, False) Then

@@ -41,8 +41,6 @@ Dim CorrToEdit As clsCorrespondence
 
     frmCorrespondence.Show vbModal
     Select Case frmCorrespondence.Returncode
-     Case 0
-       Unload frmCorrespondence
      Case 1   ' add new
         Unload frmCorrespondence
 
@@ -56,8 +54,8 @@ Dim CorrToEdit As clsCorrespondence
            frmCorrespondanceEdit.Initialize dlgGetCorrNames.NewCorr
            frmCorrespondanceEdit.Show vbModal
            If frmCorrespondanceEdit.Returncode = 1 Then     ' edit in worksheet
-            createCorrWorkbook dlgGetCorrNames.NewCorr, True
-            fillCorrWorkbook dlgGetCorrNames.NewCorr
+            CreateCorrWorkbook dlgGetCorrNames.NewCorr, True
+            FillCorrWorkbook dlgGetCorrNames.NewCorr
             CurrentDB.CorrespondencesIsLoaded = False
           '  Protectsheet
            End If
@@ -71,13 +69,15 @@ Dim CorrToEdit As clsCorrespondence
        frmCorrespondanceEdit.Initialize CorrToEdit
        frmCorrespondanceEdit.Show vbModal
        If frmCorrespondanceEdit.Returncode = 1 Then     ' edit in worksheet
-            createCorrWorkbook CorrToEdit, True
-            fillCorrWorkbook CorrToEdit
+            CreateCorrWorkbook CorrToEdit, True
+            FillCorrWorkbook CorrToEdit
          '  Protectsheet
        End If
        Unload frmCorrespondanceEdit
      Case 3
         Unload frmCorrespondence
         ExportCorrespondences
+        Case Else
+            Unload frmCorrespondence
     End Select
 End Sub

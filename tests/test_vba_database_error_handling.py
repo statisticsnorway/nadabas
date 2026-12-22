@@ -31,7 +31,24 @@ class VbaDatabaseErrorHandlingTests(unittest.TestCase):
         self.assertIn("LastCursorSql = ssql", procedure)
         self.assertIn("LastCursorErrorNumber = errorNumber", procedure)
         self.assertIn("LastCursorErrorDescription = errorDescription", procedure)
-        self.assertIn("Set rs = Nothing", procedure)
+        self.assertLess(
+            procedure.index("LastCursorErrorDescription = errorDescription"),
+            procedure.index("DiscardFailedCursor"),
+        )
+        self.assertIn("CreateCursor = False", procedure)
+        self.assertNotIn("On Error", procedure.split("someerror:")[1])
+
+    def test_failed_cursor_is_released_without_submitting_updates(self):
+        cleanup = vba_procedure(
+            self.db_interface, "Public Sub DiscardFailedCursor", "End Sub"
+        )
+        self.assertLess(cleanup.index("rs.Close"), cleanup.index("Set rs = Nothing"))
+        self.assertNotIn("UpdateBatch", cleanup)
+        self.assertNotIn("CloseCursor", cleanup)
+        log = vba_procedure(
+            self.db_interface, "Private Sub LogDatabaseFailure", "End Sub"
+        )
+        self.assertLess(log.index("On Error Resume Next"), log.index("AddToSQLLog"))
 
     def test_cursor_add_new_checks_that_the_recordset_is_open(self):
         procedure = vba_procedure(
@@ -48,10 +65,23 @@ class VbaDatabaseErrorHandlingTests(unittest.TestCase):
 
         self.assertIn("errorNumber = err.Number", procedure)
         self.assertIn("errorDescription = err.Description", procedure)
-        self.assertIn("For Each providerError In CurrentDB.DBCnn.Errors", procedure)
-        self.assertIn("providerError.Description", procedure)
-        self.assertIn("Set rs = Nothing", procedure)
-        self.assertIn("AddToSQLLog message", procedure)
+        details = vba_procedure(
+            self.db_interface,
+            "Private Function SnapshotProviderDetails",
+            "End Function",
+        )
+        self.assertIn("For Each providerError In CurrentDB.DBCnn.Errors", details)
+        self.assertIn("providerError.Description", details)
+        self.assertNotIn("On Error", procedure.split("badsql:")[1])
+        steps = [
+            "errorSource = err.Source",
+            "SnapshotProviderDetails()",
+            "DiscardFailedCursor",
+            "LogDatabaseFailure message",
+            "err.Raise errorNumber",
+        ]
+        offsets = [procedure.index(step) for step in steps]
+        self.assertEqual(offsets, sorted(offsets))
         self.assertIn(
             'err.Raise errorNumber, "DBInterface.CreateSnapshot", message', procedure
         )

@@ -22,7 +22,7 @@ Private Sub cmdCancel_Click()
 End Sub
 
 Private Sub cmdOK_Click()
-    If txtUsername.Text = "" Then
+    If Len(txtUsername.Text) = 0 Then
        MsgBox GetMsg("M152"), vbOKOnly
        Exit Sub
     End If

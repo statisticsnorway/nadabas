@@ -221,18 +221,32 @@ Sub DoInstallAsAddIn()
 InstallFailed:
     failureMessage = err.Description
     If Not isActivated And Not disabledLoaders Is Nothing Then
-        On Error Resume Next
-        If Not legacyAddIn Is Nothing Then legacyAddIn.Installed = False
-        For Each AI In disabledLoaders
-            err.Clear
-            AI.Installed = True
-            If err.Number <> 0 Then
-                failureMessage = failureMessage & vbCrLf & "Could not restore the previous loader."
-            ElseIf Not AI.Installed Then
-                failureMessage = failureMessage & vbCrLf & "Could not restore the previous loader."
-            End If
-        Next AI
-        On Error GoTo 0
+        RestoreDisabledAddIns legacyAddIn, disabledLoaders, failureMessage
     End If
     MsgBox "NADABAS add-in installation failed: " & failureMessage, vbCritical
 End Sub
+
+Private Sub RestoreDisabledAddIns(ByVal legacyAddIn As AddIn, ByVal disabledLoaders As Collection, _
+                                  ByRef failureMessage As String)
+    Dim AI As AddIn
+    If Not legacyAddIn Is Nothing Then
+        If Not SetInstalledState(legacyAddIn, False) Then
+            failureMessage = failureMessage & vbCrLf & "Could not deactivate the replacement add-in."
+            Exit Sub
+        End If
+    End If
+    For Each AI In disabledLoaders
+        If Not SetInstalledState(AI, True) Then
+            failureMessage = failureMessage & vbCrLf & "Could not restore the previous loader."
+        End If
+    Next AI
+End Sub
+
+Private Function SetInstalledState(ByVal AI As AddIn, ByVal enabled As Boolean) As Boolean
+    On Error GoTo Failed
+    AI.Installed = enabled
+    SetInstalledState = (AI.Installed = enabled)
+    Exit Function
+Failed:
+    SetInstalledState = False
+End Function

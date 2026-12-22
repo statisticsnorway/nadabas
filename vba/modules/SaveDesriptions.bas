@@ -25,7 +25,7 @@ Dim DBLinksRange As Range
     CurrentDB.LoadKeyNames
     CurrentDB.LoadDimensions
 
-    If Not setDescriptionRange(awb) Then Exit Sub
+    If Not SetDescriptionRange(awb) Then Exit Sub
 
     Set CWB = CurrentDB.GetCurrentWbInfo(awb)
     If CWB Is Nothing Then Exit Sub

@@ -46,7 +46,7 @@ Dim field As clsFieldNames
     cbFormat.AddItem "#FYyy"
     cbFormat.AddItem "#CYyy "
 
-    If Yeardata.PeriodDefaultFormat <> "" Then
+    If Len(Yeardata.PeriodDefaultFormat) <> 0 Then
       cbFormat.Text = Yeardata.PeriodDefaultFormat
     End If
 

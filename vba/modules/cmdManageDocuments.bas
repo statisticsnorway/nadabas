@@ -6,7 +6,7 @@ Public Sub ManageDocuments()
 ' *******************
 ' called from Ribbon
 ' *******************
-    If CurrentDB.DocumentsExists = False Then
+    If Not CurrentDB.DocumentsExists Then
        MsgBox GetMsg("M148"), vbCritical    'No documents exists in this database
        Exit Sub
     End If

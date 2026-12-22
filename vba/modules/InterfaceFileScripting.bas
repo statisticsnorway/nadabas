@@ -14,23 +14,23 @@ Private Sub InitialiseFileSystem()
     Set fs = CreateObject("Scripting.FileSystemObject")
 End Sub
 
-Public Function fsFileIsReadOnly(filespec As String) As Boolean
+Public Function FsFileIsReadOnly(filespec As String) As Boolean
 Dim f As Object
 Dim l As Byte
 Dim k As Integer
     InitialiseFileSystem
     Set f = fs.GetFile(filespec)
-    fsFileIsReadOnly = ((f.Attributes And 1) = 1)
+    FsFileIsReadOnly = ((f.Attributes And 1) = 1)
 End Function
 
-Public Function fsFileExists(filespec As String) As Boolean
+Public Function FsFileExists(filespec As String) As Boolean
        InitialiseFileSystem
-       fsFileExists = fs.FileExists(filespec)
+       FsFileExists = fs.FileExists(filespec)
 End Function
 
-Public Function fsFoldersExists(filespec As String) As Boolean
+Public Function FsFoldersExists(filespec As String) As Boolean
        InitialiseFileSystem
-       fsFoldersExists = fs.FolderExists(filespec)
+       FsFoldersExists = fs.FolderExists(filespec)
        End Function
 
 Public Function GetFullWorkbookName(path As String) As String
@@ -49,25 +49,25 @@ Dim numberfound As Integer
    GetFullWorkbookName = ""
 
    s = path & ".xls"
-   If fsFileExists(s) Then
+   If FsFileExists(s) Then
       GetFullWorkbookName = s
       numberfound = numberfound + 1
    End If
 
    s = path & ".xlsx"
-   If fsFileExists(s) Then
+   If FsFileExists(s) Then
       GetFullWorkbookName = s
       numberfound = numberfound + 1
     End If
 
    s = path & ".xlsm"
-   If fsFileExists(s) Then
+   If FsFileExists(s) Then
       GetFullWorkbookName = s
       numberfound = numberfound + 1
    End If
 
    s = path & ".xlsb"
-   If fsFileExists(s) Then
+   If FsFileExists(s) Then
       GetFullWorkbookName = s
       numberfound = numberfound + 1
     End If

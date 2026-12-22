@@ -60,27 +60,12 @@ Public Function TestDefinitions(awb As Workbook, ShowMessage As Boolean, Optiona
 '  For Where and WhereLocalclauses it is done ...
 
 Dim k As Long
-Dim i As Long
-Dim j As Long
 Dim n As Long
 Dim s As String
 
 Dim DBLConstNumber As Integer
 
-Dim DataAreaName1 As String
-Dim DataRange1 As Range
-Dim DataArea2Name As String
-Dim DataRange2 As Range
-'                                                           ' so they will only be checked once even when used by
-'                                                           ' multiple lines of definitions
-Dim vstr As Variant                                         ' varaint to use with tabelDefineAreas
-
-Dim DefineType1 As String
-Dim DefineType2 As String
-
 Dim gv As clsGlobalVar
-
-Dim DefineAreas As Collection       ' to ensure that we only check each definearea for codes once
 
 Dim AllScanRes As Collection
 Dim dbc As clsDBConstant
@@ -91,7 +76,7 @@ Dim DBLinksRange As Range
 
     If NadabasIsSleeping Then
        ErrorMsg ("MS002")          'No open database"
-       GoTo quit
+       Exit Function
     End If
 
     TestDefinitions = False                                 ' assume errors
@@ -101,11 +86,10 @@ Dim DBLinksRange As Range
 
     ErrorHeader = ""
     Set ErrorCollection = New Collection
-    Set DefineAreas = New Collection
 
     Set Areanames = New Collection
-    addAreaName "DBlinks"
-    addAreaName "ExchLinks"    ' if there it should not be deleted
+    AddAreaName "DBlinks"
+    AddAreaName "ExchLinks"    ' if there it should not be deleted
 
     CurrentDB.LoadKeyNames
     CurrentDB.LoadDimensions
@@ -120,18 +104,20 @@ Dim DBLinksRange As Range
 '
 '   Test that DB Links exists
 '
-    If Not testLinksRange(awb) Then
+    If Not TestLinksRange(awb) Then
        If ShowMessage Then
           ErrorMsg ("MS003") 'DBlinks not defined"
        End If
-       GoTo quit
+       CloseDB
+       Exit Function
     End If
     Set DBLinksRange = GetLinksRange(awb)
     If DBLinksRange.Columns.count < 5 Or DBLinksRange.Columns.count > 13 Then
        If ShowMessage Then
          ErrorMsg ("MS004")  'DBlinks must have between 5 and 13 columns
        End If
-       GoTo quit
+       CloseDB
+       Exit Function
     End If
     DBLConstNumber = DBLinksRange.Columns.count - 4
 
@@ -153,21 +139,21 @@ Dim DBLinksRange As Range
        Set testscanres = New clsScanTableDefResults
        Set testscanres.DBConstants = New Collection
        testscanres.DBConstantNumber = DBLConstNumber
-       testscanres.DataAreaName = Trim(DBLinksRange.Cells(k, 1).value)
-       addAreaName testscanres.DataAreaName
-       setErrorHeader k
-       testscanres.TabDefName = Trim(DBLinksRange.Cells(k, 2).value)
-       If testscanres.TabDefName <> "" Then                    ' if there is no definearea, data area   with extensions are used
-          addAreaName testscanres.TabDefName
+       testscanres.DataAreaName = Trim$(DBLinksRange.Cells(k, 1).value)
+       AddAreaName testscanres.DataAreaName
+       SetErrorHeader k
+       testscanres.TabDefName = Trim$(DBLinksRange.Cells(k, 2).value)
+       If Len(testscanres.TabDefName) <> 0 Then                    ' if there is no definearea, data area   with extensions are used
+          AddAreaName testscanres.TabDefName
        End If
 
-       testscanres.DBDefName = Trim(DBLinksRange.Cells(k, 3).value)
-       addAreaName testscanres.DBDefName
+       testscanres.DBDefName = Trim$(DBLinksRange.Cells(k, 3).value)
+       AddAreaName testscanres.DBDefName
 
        For n = 1 To testscanres.DBConstantNumber
-           s = Trim(DBLinksRange.Cells(k, n + 3).value) 'values for constants
-           If Mid(s, 1, 1) = "%" Then
-                Set gv = CurrentDB.GetDBGlobal(Trim(Mid(s, 2)))
+           s = Trim$(DBLinksRange.Cells(k, n + 3).value) 'values for constants
+           If Mid$(s, 1, 1) = "%" Then
+                Set gv = CurrentDB.GetDBGlobal(Trim$(Mid$(s, 2)))
                 If gv Is Nothing Then
                     AddError1 "DE009", s  'Unknown Global variable %1
                 Else
@@ -175,13 +161,13 @@ Dim DBLinksRange As Range
                 End If
            End If
            Set dbc = New clsDBConstant
-           dbc.DBConstant = Trim(s)
+           dbc.DBConstant = Trim$(s)
            testscanres.DBConstants.Add dbc
        Next n
 
 
 
-       testscanres.DefineType = Trim(UCase(DBLinksRange.Cells(k, DBLConstNumber + 4).value))
+       testscanres.DefineType = Trim$(UCase$(DBLinksRange.Cells(k, DBLConstNumber + 4).value))
        Select Case testscanres.DefineType
        Case "OFF"
            testscanres.DefineGet = False
@@ -201,7 +187,7 @@ Dim DBLinksRange As Range
            testscanres.DefinePut = True
            testscanres.notvalid = "GETDB"
        Case "MIXED"
-          If testscanres.TabDefName = "" Then
+          If Len(testscanres.TabDefName) = 0 Then
              AddError0 "DE010"    ' MIXED not allowed when Tabdef is omitted
           End If
           testscanres.DefineGet = True
@@ -211,7 +197,8 @@ Dim DBLinksRange As Range
          If ShowMessage Then
            ErrorMsg ("MS005") 'Type in DBLINKS must be PutDb, GetDb, GetTemp, GetInfo or Mixed
          End If
-         GoTo quit
+         CloseDB
+         Exit Function
        End Select
 
        Set testscanres.DataRange = Nothing
@@ -231,7 +218,7 @@ Dim DBLinksRange As Range
 
 
 
-       If testscanres.TabDefName <> "" Then
+       If Len(testscanres.TabDefName) <> 0 Then
         Set testscanres.TabdefRange = awb.Names(testscanres.TabDefName).RefersToRange
         If testscanres.TabdefRange Is Nothing Then
             AddError1 "DE013", testscanres.TabDefName  'Data definition %1 not found
@@ -260,12 +247,47 @@ Dim DBLinksRange As Range
 '   *                                                                                                                  *
 '   ********************************************************************************************************************
 
-       If ErrorCollection.count > 0 Then GoTo Showmess      'if some errors at this point, stop here
-       If OnlyAreas Then GoTo Showmess
+    On Error GoTo ValidationFailed
+    If ErrorCollection.count = 0 And Not OnlyAreas Then
+        ValidateDefinitionContents awb, DBLinksRange, AllScanRes, DBLConstNumber
+    End If
 
+    On Error GoTo 0
+    CloseDB
+    If ErrorCollection.count > 0 Then
+        If ShowMessage Then
+            Load dlgDesignErrors
+            dlgDesignErrors.Initialize awb.name, ErrorCollection
+            dlgDesignErrors.Show (vbModal)
+            Unload dlgDesignErrors
+        End If
+    Else
+       TestDefinitions = True
+    End If
+    Exit Function
+ValidationFailed:
+    RaiseValidationError err.Number, err.Source, err.Description
+End Function
 
+Private Sub RaiseValidationError(ByVal number As Long, ByVal source As String, ByVal description As String)
+    On Error Resume Next
+    CloseDB
+    On Error GoTo 0
+    err.Raise number, source, description
+End Sub
 
-
+Private Sub ValidateDefinitionContents(ByVal awb As Workbook, ByVal DBLinksRange As Range, _
+                                       ByVal AllScanRes As Collection, ByVal DBLConstNumber As Integer)
+    Dim k As Long
+    Dim i As Long
+    Dim DataAreaName1 As String
+    Dim DataArea2Name As String
+    Dim DataRange1 As Range
+    Dim DataRange2 As Range
+    Dim DefineType1 As String
+    Dim DefineType2 As String
+    Dim DefineAreas As New Collection
+    Dim CheckArea As Boolean
 
      For k = 1 To DBLinksRange.Rows.count
 
@@ -276,7 +298,7 @@ Dim DBLinksRange As Range
 '   ********************************************************************************************************************
 
         Set testscanres = AllScanRes(k)
-        setErrorHeader k
+        SetErrorHeader k
 
 '
 '   the following checks are all related to the DBDef Area
@@ -291,9 +313,7 @@ Dim DBLinksRange As Range
     Next k
 
 
-        If ErrorCollection.count > 0 Then       ' if any errors now, stop here
-           GoTo Showmess                        ' as colidcount and rowidcount may not be valid
-        End If
+    If ErrorCollection.count > 0 Then Exit Sub
 
       For k = 1 To DBLinksRange.Rows.count
 
@@ -304,12 +324,12 @@ Dim DBLinksRange As Range
 '   ********************************************************************************************************************
 
         Set testscanres = AllScanRes(k)
-        setErrorHeader k
+        SetErrorHeader k
 '
 '     test that TabDefRange and DataRange fits by size
 '
 
-       If testscanres.TabDefName <> "" Then
+       If Len(testscanres.TabDefName) <> 0 Then
           If testscanres.TabdefRange.Rows.count <> testscanres.DataRange.Rows.count + testscanres.ColIdCount Or _
              testscanres.TabdefRange.Columns.count <> testscanres.DataRange.Columns.count + testscanres.RowIdCount Then
              AddError0 "DE017"      'Table definition does not match area definition
@@ -319,16 +339,14 @@ Dim DBLinksRange As Range
                  testscanres.DataRange.Rows.count & "," & testscanres.DataRange.Columns.count
           End If
        Else
-          If SetTabDefRange(awb, testscanres) = False Then                  ' construt TabDefRange from DataRange  from dataarea
+          If Not SetTabDefRange(awb, testscanres) Then                  ' construt TabDefRange from DataRange  from dataarea
              AddError0 "DE018"      'Unable to construct TabDef, to few columns before data area or to few rows above data area
           End If
        End If
     Next k
 
 
-       If ErrorCollection.count > 0 Then       ' if any errors now, stop here
-           GoTo Showmess                       ' following test may fail
-       End If
+    If ErrorCollection.count > 0 Then Exit Sub
 
 
 '   ********************************************************************************************************************
@@ -340,7 +358,7 @@ Dim DBLinksRange As Range
 
     For k = 1 To DBLinksRange.Rows.count
         Set testscanres = AllScanRes(k)
-        setErrorHeader k
+        SetErrorHeader k
 '
 ' set ranges for colIDs, RowIDs and Internal of Tabdef
 '
@@ -352,53 +370,32 @@ Dim DBLinksRange As Range
 '
 '
 '
-        If testscanres.TabDefName <> "" Then
-            vstr = ""
-            vstr = DefineAreas(testscanres.TabDefName)              ' don't mind if it fails
-            If vstr = "" Then
-                vstr = testscanres.TabDefName
-                DefineAreas.Add vstr, testscanres.TabDefName
-            Else
-                GoTo QuitDefar                                ' this has been checked once
-            End If
-                                               ' use the dataarea instead, can only be there once
+        CheckArea = True
+        If Len(testscanres.TabDefName) <> 0 Then
+            CheckArea = FirstDefinitionUse(DefineAreas, testscanres.TabDefName)
         End If
 
 
  '
  ' test that TabDefRange only containsPUTDb or GETDb fitting DBLinks
  '
-        If testscanres.TabDefName <> "" Then       ' skipped in case dataasre is used
-            If testscanres.notvalid <> "" Then
-                testGetDbPutDB testscanres.notvalid
-            End If                      ' however, if GETDB no cells must have a formula
-        End If
-        If testscanres.TabDefName = "" Then  ' if dataarea is used, and GETB it must not contain formulas
-            If testscanres.DefineGet Then
-                testNoFormulas
+        If CheckArea Then
+            If Len(testscanres.TabDefName) = 0 Then
+                If testscanres.DefineGet Then TestNoFormulas
+            Else
+                If Len(testscanres.notvalid) <> 0 Then TestGetDbPutDB testscanres.notvalid
+                TestNoFormulas2
             End If
-        Else
-            testNoFormulas2
+            TestNotAllEmpty
+            TestKeyCombos
+            TestKeyValues
         End If
-
-        testNotAllEmpty                      ' tert that at least cell is loaded
-'
-'  test that keycombinations are unique and none are empty
-'
-        testkeycombos
-'
-'  now test that all keys have correct length and fits with any classification
-'
-
-        testKeyValues
-
-QuitDefar:
 
 '
 ' now test any constants used
 '
-        testConstValues
-        testWhereValues
+        TestConstValues
+        TestWhereValues
 
         If ErrorCollection.count > 10 Then
             AddError0 "DE900"    ' Scan stopped, too many errors"
@@ -408,24 +405,22 @@ QuitDefar:
 
 
 
-     If ErrorCollection.count > 0 Then       ' if any errors now, stop here
-        GoTo Showmess                       ' following test may fail
-     End If
+    If ErrorCollection.count > 0 Then Exit Sub
  '
  ' test for overlapping data areas
  '
     ErrorHeader = ""
     For k = 1 To DBLinksRange.Rows.count - 1
-      DataAreaName1 = Trim(DBLinksRange.Cells(k, 1).value)
+      DataAreaName1 = Trim$(DBLinksRange.Cells(k, 1).value)
       Set DataRange1 = awb.Names(DataAreaName1).RefersToRange
-      DefineType1 = Trim(UCase(DBLinksRange.Cells(k, DBLConstNumber + 4).value))
+      DefineType1 = Trim$(UCase$(DBLinksRange.Cells(k, DBLConstNumber + 4).value))
       For i = k + 1 To DBLinksRange.Rows.count
-        DataArea2Name = Trim(DBLinksRange.Cells(i, 1).value)
+        DataArea2Name = Trim$(DBLinksRange.Cells(i, 1).value)
         Set DataRange2 = awb.Names(DataArea2Name).RefersToRange
-        DefineType2 = Trim(UCase(DBLinksRange.Cells(i, DBLConstNumber + 4).value))
+        DefineType2 = Trim$(UCase$(DBLinksRange.Cells(i, DBLConstNumber + 4).value))
         If DefineType1 = DefineType2 Or DefineType1 = "MIXED" Or DefineType2 = "MIXED" Then
-            If Not Intersect(DataRange1, DataRange2) Is Nothing Then
-               If DataRange1.Worksheet.Index = DataRange2.Worksheet.Index Then ' test not on same sheet
+            If DataRange1.Worksheet Is DataRange2.Worksheet Then
+               If Not Intersect(DataRange1, DataRange2) Is Nothing Then
                AddError2 "DE020", DataAreaName1, DataArea2Name       'Overlapping data areas: %1, %2
                End If
             End If
@@ -440,10 +435,10 @@ QuitDefar:
 '   ********************************************************************************************************************
 
 
-      If Not setDescriptionRange(awb, CurrentDB.DbIsExch) Then GoTo Showmess
+      If Not SetDescriptionRange(awb, CurrentDB.DbIsExch) Then Exit Sub
       If DescriptionRange.Areas.count <> 1 Then
           AddError0 "DE052"
-          GoTo Showmess
+          Exit Sub
       End If
 
       Select Case DescriptionRange.Columns.count
@@ -459,7 +454,7 @@ QuitDefar:
  ' must have same number ogf rows as clsDBlinks and areanames must match
 
             For k = 1 To DBLinksRange.Rows.count
-               If Trim(DBLinksRange.Cells(k, 1).value) <> Trim(DescriptionRange.Cells(k, 1).value) Then
+               If Trim$(DBLinksRange.Cells(k, 1).value) <> Trim$(DescriptionRange.Cells(k, 1).value) Then
                    AddError0 "DE051"                'Areaname Descriptions does not match DBLinks
                    Exit For
                End If
@@ -471,43 +466,26 @@ QuitDefar:
          adjustDescriptionrange awb, DBLinksRange, CurrentDB.DbIsExch
       End If
 
-Showmess:
+End Sub
 
-'   ********************************************************************************************************************
-'   *                                                                                                                  *
-'   *   now close db and display errors if any                                                                         *
-'   *                                                                                                                  *
-'   ********************************************************************************************************************
-
-
-
-    CloseDB
-    If ErrorCollection.count > 0 Then
-        If ShowMessage Then
-            Load dlgDesignErrors
-            dlgDesignErrors.Initialize awb.name, ErrorCollection
-            dlgDesignErrors.Show (vbModal)
-            Unload dlgDesignErrors
-        End If
-    Else
-       TestDefinitions = True
-    End If
+Private Function FirstDefinitionUse(ByVal areas As Collection, ByVal areaName As String) As Boolean
+    On Error GoTo AddFailed
+    areas.Add areaName, areaName
+    FirstDefinitionUse = True
     Exit Function
-
-quit:
-    CloseDB
-
+AddFailed:
+    If err.Number <> 457 Then err.Raise err.Number, err.Source, err.Description
 End Function
 
 
 
-Private Sub testGetDbPutDB(notvalid As String)
+Private Sub TestGetDbPutDB(notvalid As String)
 Dim i As Long
 Dim j As Long
 
     For i = 1 To testscanres.InteriorTabDefRange.Rows.count
         For j = 1 To testscanres.InteriorTabDefRange.Columns.count
-           If UCase(Trim(testscanres.InteriorTabDefRange.Cells(i, j).value)) = UCase(notvalid) Then
+           If UCase$(Trim$(testscanres.InteriorTabDefRange.Cells(i, j).value)) = UCase$(notvalid) Then
               AddError2 "DE100", testscanres.TabDefName, notvalid   '%1  contains %2
 
               Exit Sub  ' no reason to continue the test
@@ -516,14 +494,14 @@ Dim j As Long
        Next i
 End Sub
 
-Private Sub testNoFormulas()
+Private Sub TestNoFormulas()
 Dim i As Long
 Dim j As Long
 Dim s As String
     For i = 1 To testscanres.InteriorTabDefRange.Rows.count
         For j = 1 To testscanres.InteriorTabDefRange.Columns.count
                 If CellToBeIncluded(i, j, testscanres) Then
-                   If Mid(testscanres.InteriorTabDefRange.Cells(i, j).Formula, 1, 1) = "=" Then
+                   If Mid$(testscanres.InteriorTabDefRange.Cells(i, j).Formula, 1, 1) = "=" Then
                       s = testscanres.InteriorTabDefRange.Cells(i, j).Address
                       AddError2 "DE101", testscanres.DataAreaName, s  ' Dataarea %1  for GetDb has formula at  %2
                       Exit Sub    ' no reason to continue the test
@@ -535,16 +513,16 @@ Dim s As String
 
 End Sub
 
-Private Sub testNoFormulas2()
+Private Sub TestNoFormulas2()
 Dim i As Long
 Dim j As Long
 Dim s As String
 
     For i = 1 To testscanres.InteriorTabDefRange.Rows.count
         For j = 1 To testscanres.InteriorTabDefRange.Columns.count
-                s = UCase(testscanres.InteriorTabDefRange(i, j))
+                s = UCase$(testscanres.InteriorTabDefRange(i, j))
                 If s = "GETDB" Then
-                   If Mid(testscanres.DataRange.Cells(i, j).Formula, 1, 1) = "=" Then
+                   If Mid$(testscanres.DataRange.Cells(i, j).Formula, 1, 1) = "=" Then
                      s = testscanres.DataRange.Cells(i, j).Address
                       AddError2 "DE101", testscanres.DataAreaName, s  ' Dataarea %1  for GetDb has formula at  %2
                       Exit Sub    ' no reason to continue the test
@@ -555,17 +533,17 @@ Dim s As String
     Next i
 End Sub
 
-Private Sub testkeycombos()
+Private Sub TestKeyCombos()
 
     If testscanres.TabDefType = 0 Then
-        testkeycombosType0
+        TestKeyCombosType0
     Else
-        testkeycombosType1
+        TestKeyCombosType1
     End If
                                                        ' resume after statement causing error
 
 End Sub
-Private Sub testkeycombosType0()
+Private Sub TestKeyCombosType0()
 '
 ' test keycombos when tabdeftype is 0
 '
@@ -595,8 +573,8 @@ Dim MissKey As Boolean
     For i = 1 To testscanres.RowIdRange.Rows.count
         If RowHasGetOrPut(i, testscanres) Then
             For k = 1 To testscanres.RowIdCount
-                cellkey = Trim(testscanres.RowIdRange.Cells(i, k).value)
-                If cellkey = "" Then
+                cellkey = Trim$(testscanres.RowIdRange.Cells(i, k).value)
+                If Len(cellkey) = 0 Then
                     AddError3 "DE102", CStr(i), CStr(k), AreaName 'No key found at :%1, %2  in  %3
                     MissKey = True
                  End If
@@ -607,8 +585,8 @@ Dim MissKey As Boolean
     For j = 1 To testscanres.ColIdRange.Columns.count
         If ColHasGetOrPut(j, testscanres) Then
             For k = 1 To testscanres.ColIdCount
-                cellkey = Trim(testscanres.ColIdRange.Cells(k, j).value)
-                If cellkey = "" Then
+                cellkey = Trim$(testscanres.ColIdRange.Cells(k, j).value)
+                If Len(cellkey) = 0 Then
                 AddError3 "DE102", CStr(k), CStr(j), AreaName 'No key found at :%1, %2  in  %3
                 MissKey = True
                 End If
@@ -625,15 +603,15 @@ Dim MissKey As Boolean
          If RowHasGetOrPut(i, testscanres) Then
              combkeyr = ""
              For k = 1 To testscanres.RowIdCount
-                cellkey = Trim(testscanres.RowIdRange.Cells(i, k).value)
+                cellkey = Trim$(testscanres.RowIdRange.Cells(i, k).value)
                 combkeyr = combkeyr & cellkey & Usersettings.Sepchar
               Next k
             For j = 1 To testscanres.ColIdRange.Columns.count
-                s = Trim(testscanres.InteriorTabDefRange.Cells(i, j).value)
+                s = Trim$(testscanres.InteriorTabDefRange.Cells(i, j).value)
                  If s = "GETDB" Or s = "PUTDB" Then
                     combkeyc = combkeyr
                     For k = 1 To testscanres.ColIdCount
-                      cellkey = Trim(testscanres.ColIdRange.Cells(k, j).value)
+                      cellkey = Trim$(testscanres.ColIdRange.Cells(k, j).value)
                       combkeyc = combkeyc & cellkey & Usersettings.Sepchar
                     Next k
                     On Error GoTo DublicateRowcol
@@ -654,7 +632,7 @@ DublicateRowcol:                                                                
         Resume Next
 End Sub
 
-Private Sub testkeycombosType1()
+Private Sub TestKeyCombosType1()
 '
 ' test keycombos when tabdeftype is 1
 '
@@ -685,7 +663,7 @@ Dim AreaName As String
          If RowHasGetOrPut(i, testscanres) Then
              combkey = ""
              For k = 1 To testscanres.RowIdCount
-                cellkey = Trim(testscanres.RowIdRange.Cells(i, k).value)
+                cellkey = Trim$(testscanres.RowIdRange.Cells(i, k).value)
                 combkey = combkey & cellkey & Usersettings.Sepchar
             Next k
             On Error GoTo DublicateRow
@@ -699,7 +677,7 @@ Dim AreaName As String
           If ColHasGetOrPut(j, testscanres) Then
              combkey = ""
              For k = 1 To testscanres.ColIdCount
-                cellkey = Trim(testscanres.ColIdRange.Cells(k, j).value)
+                cellkey = Trim$(testscanres.ColIdRange.Cells(k, j).value)
                 combkey = combkey & cellkey & Usersettings.Sepchar
             Next k
             On Error GoTo DublicateCol
@@ -721,7 +699,7 @@ DublicateCol:                                                                  '
 
 
 End Sub
- Private Sub testNotAllEmpty()
+ Private Sub TestNotAllEmpty()
  '
  ' test that at least 1 row and at least one column has ID's only when there is no tabdef
  '
@@ -756,7 +734,7 @@ End Sub
  End Sub
 
 
- Private Sub testKeyValues()
+ Private Sub TestKeyValues()
  Dim rci As clsRowColId
  Dim MaxLen As Long
  Dim x As Object
@@ -774,12 +752,12 @@ End Sub
 
     On Error Resume Next
     For Each rci In testscanres.RowIDFields
-        If rci.CorrClassName = "" Then
+        If Len(rci.CorrClassName) = 0 Then
             Set keyf = CurrentDB.GetKeyName(testscanres.TableName)
             Set x = keyf.TableDefinition(rci.DBFieldName)
             MaxLen = x.Length
             For i = 1 To testscanres.RowIdRange.Rows.count
-                  Keys = UCase(Trim(testscanres.RowIdRange.Cells(i, rci.RowColNumber).value))
+                  Keys = UCase$(Trim$(testscanres.RowIdRange.Cells(i, rci.RowColNumber).value))
                   If Len(Keys) > MaxLen Then
                      If RowHasGetOrPut(i, testscanres) Then
                        AddError4 "DE110", Keys, testscanres.TabDefName, rci.DBFieldName, CStr(MaxLen)   'Key : %1 in %2 for %3 > maxlen(%4)
@@ -790,13 +768,13 @@ End Sub
      Next rci
 
     For Each rci In testscanres.ColIdFields
-        If rci.CorrClassName = "" Then
+        If Len(rci.CorrClassName) = 0 Then
           Set keyf = CurrentDB.GetKeyName(testscanres.TableName)
           Set x = keyf.TableDefinition(rci.DBFieldName)
            MaxLen = x.Length
 
            For j = 1 To testscanres.ColIdRange.Columns.count
-              Keys = UCase(Trim(testscanres.ColIdRange.Cells(rci.RowColNumber, j).value))
+              Keys = UCase$(Trim$(testscanres.ColIdRange.Cells(rci.RowColNumber, j).value))
               If Len(Keys) > MaxLen Then
                  If ColHasGetOrPut(j, testscanres) Then
                     AddError4 "DE110", Keys, testscanres.TabDefName, rci.DBFieldName, CStr(MaxLen)  'Key : %1 in %2 for %3 > maxlen(%4)
@@ -809,9 +787,9 @@ End Sub
  ' test for quotes
  '
      For Each rci In testscanres.RowIDFields
-        If rci.CorrClassName = "" Then
+        If Len(rci.CorrClassName) = 0 Then
             For i = 1 To testscanres.RowIdRange.Rows.count
-                  Keys = UCase(Trim(testscanres.RowIdRange.Cells(i, rci.RowColNumber).value))
+                  Keys = UCase$(Trim$(testscanres.RowIdRange.Cells(i, rci.RowColNumber).value))
                   If KeyContainsQuote(Keys) Then
                      If RowHasGetOrPut(i, testscanres) Then
                        AddError3 "DE117", Keys, testscanres.TabDefName, rci.DBFieldName    'Key : %1 in  %2 for %3 contains quote or double quote
@@ -822,9 +800,9 @@ End Sub
      Next rci
 
     For Each rci In testscanres.ColIdFields
-        If rci.CorrClassName = "" Then
+        If Len(rci.CorrClassName) = 0 Then
            For j = 1 To testscanres.ColIdRange.Columns.count
-              Keys = UCase(Trim(testscanres.ColIdRange.Cells(rci.RowColNumber, j).value))
+              Keys = UCase$(Trim$(testscanres.ColIdRange.Cells(rci.RowColNumber, j).value))
               If KeyContainsQuote(Keys) Then
                  If ColHasGetOrPut(j, testscanres) Then
                     AddError3 "DE117", Keys, testscanres.TabDefName, rci.DBFieldName    'Key : %1 in  %2 for %3 contains quote or double quote
@@ -839,10 +817,10 @@ End Sub
  ' If any rowid of colID refers to a period format, check
  '
      For Each rci In testscanres.RowIDFields
-         If Mid(rci.ClassificationName, 1, 1) = "#" Then
+         If Mid$(rci.ClassificationName, 1, 1) = "#" Then
 '               this is a period type
              For i = 1 To testscanres.RowIdRange.Rows.count
-                Keys = Trim(testscanres.RowIdRange.Cells(i, rci.RowColNumber).value)
+                Keys = Trim$(testscanres.RowIdRange.Cells(i, rci.RowColNumber).value)
                 If Not TestDateFormat(Keys, rci.ClassificationName) Then
                    If RowHasGetOrPut(i, testscanres) Then
                       AddError3 "DE111", Keys, testscanres.TabDefName, rci.DBFieldName  'Key :  %1 in %2 for  %3  not a valid period
@@ -854,10 +832,10 @@ End Sub
 
 
     For Each rci In testscanres.ColIdFields
-         If Mid(rci.ClassificationName, 1, 1) = "#" Then
+         If Mid$(rci.ClassificationName, 1, 1) = "#" Then
 '               this is a period type
             For j = 1 To testscanres.ColIdRange.Columns.count
-               Keys = Trim(testscanres.ColIdRange.Cells(rci.RowColNumber, j).value)
+               Keys = Trim$(testscanres.ColIdRange.Cells(rci.RowColNumber, j).value)
                If Not TestDateFormat(Keys, rci.ClassificationName) Then
                    If ColHasGetOrPut(j, testscanres) Then
                       AddError3 "DE111", Keys, testscanres.TabDefName, rci.DBFieldName  'Key :  %1 in %2 for  %3  not a valid period
@@ -878,7 +856,7 @@ End Sub
         Set classif = GetClassif(rci)
         If Not classif Is Nothing Then
             For i = 1 To testscanres.RowIdRange.Rows.count
-               Keys = Trim(testscanres.RowIdRange.Cells(i, rci.RowColNumber).value)
+               Keys = Trim$(testscanres.RowIdRange.Cells(i, rci.RowColNumber).value)
                If Not classif.CodeExists(Keys) Then
                    If RowHasGetOrPut(i, testscanres) Then
                       AddError4 "DE112", Keys, testscanres.TabDefName, rci.DBFieldName, classif.classname 'Key : %1 in  %2 for %3 not found in %4
@@ -892,7 +870,7 @@ End Sub
         Set classif = GetClassif(rci)
         If Not classif Is Nothing Then
            For j = 1 To testscanres.ColIdRange.Columns.count
-               Keys = Trim(testscanres.ColIdRange.Cells(rci.RowColNumber, j).value)
+               Keys = Trim$(testscanres.ColIdRange.Cells(rci.RowColNumber, j).value)
                If Not classif.CodeExists(Keys) Then
                    If ColHasGetOrPut(j, testscanres) Then
                       AddError4 "DE112", Keys, testscanres.TabDefName, rci.DBFieldName, classif.classname 'Key : %1 in  %2 for %3 not found in %4
@@ -910,7 +888,7 @@ Dim x As Long
 Dim s As String
     KeyContainsQuote = False
     For x = 1 To Len(key)
-        s = Mid(key, x, 1)
+        s = Mid$(key, x, 1)
         If s = "'" Or s = """" Then
            KeyContainsQuote = True
            Exit Function
@@ -919,7 +897,7 @@ Dim s As String
  End Function
 
 
- Private Sub testConstValues()
+ Private Sub TestConstValues()
  Dim rci As clsRowColId
  Dim keyf  As clsKeyName
  Dim MaxLen As Long
@@ -940,7 +918,7 @@ Dim s As String
         Set keyf = CurrentDB.GetKeyName(testscanres.TableName)
         Set x = keyf.TableDefinition(rci.DBFieldName)
         MaxLen = x.Length
-        Keys = UCase(Trim(rci.RowColValue))
+        Keys = UCase$(Trim$(rci.RowColValue))
         If Len(Keys) > MaxLen Then
            AddError4 "DE113", rci.RowColValue, testscanres.TableName, rci.DBFieldName, CStr(MaxLen)  'Constant : %1  in %2 for %3  > maxlen(%4)
 
@@ -952,10 +930,10 @@ Dim s As String
 
 
     For Each rci In testscanres.ConstFields
-        If rci.RowColValue <> "" Then
+        If Len(rci.RowColValue) <> 0 Then
            Set classif = GetClassif(rci)
            If Not classif Is Nothing Then
-              Keys = UCase(Trim(rci.RowColValue))
+              Keys = UCase$(Trim$(rci.RowColValue))
               If Not classif.CodeExists(Keys) Then
                   AddError4 "DE114", rci.RowColValue, testscanres.TableName, rci.DBFieldName, classif.classname ' Constant :%1 in  %2 for %3  not found in %4
             End If
@@ -965,7 +943,7 @@ Dim s As String
 
  End Sub
 
-Private Sub testWhereValues()
+Private Sub TestWhereValues()
  Dim rci As clsRowColId
  Dim keyf As clsKeyName
  Dim MaxLen As Long
@@ -986,7 +964,7 @@ Private Sub testWhereValues()
         Set keyf = CurrentDB.GetKeyName(testscanres.TableName)
         Set x = keyf.TableDefinition(rci.DBFieldName)
         MaxLen = x.Length
-        Keys = UCase(Trim(rci.RowColValue))
+        Keys = UCase$(Trim$(rci.RowColValue))
         If Len(Keys) > MaxLen Then
            AddError4 "DE115", rci.RowColValue, testscanres.TableName, rci.DBFieldName, CStr(MaxLen)    'WHERE : %1 in  %2 for %3 > maxlen(%4)
         End If
@@ -998,7 +976,7 @@ Private Sub testWhereValues()
     For Each rci In testscanres.WhereFields
         Set classif = GetClassif(rci)
         If Not classif Is Nothing Then
-           Keys = UCase(Trim(rci.RowColValue))
+           Keys = UCase$(Trim$(rci.RowColValue))
            If Not classif.CodeExists(Keys) Then
                AddError4 "DE116", rci.RowColValue, testscanres.TableName, rci.DBFieldName, classif.classname    'WHERE :%1 in  %2 for %3  not found in %4
            End If
@@ -1019,10 +997,10 @@ Dim DimClass As clsDimClass
         Set GetClassif = Nothing
         Set DimClass = Nothing
 
-        If rci.CorrClassName <> "" Then
+        If Len(rci.CorrClassName) <> 0 Then
             Set GetClassif = CurrentDB.Classifications(rci.CorrClassName)
         Else
-           If rci.ClassificationName = "" Then
+           If Len(rci.ClassificationName) = 0 Then
               Set DimClass = CurrentDB.DimensionClasses(rci.DBFieldName)
               Set GetClassif = CurrentDB.Classifications(DimClass.classname)  ' locate classification
            Else
@@ -1110,7 +1088,7 @@ Dim UseRelCol As Boolean
 
        For i = 1 To testscanres.DBDefRange.Rows.count
            col1 = testscanres.DBDefRange.Cells(i, 1).value
-           col2 = Mid(UCase(testscanres.DBDefRange.Cells(i, 2).value), 1, 7)
+           col2 = Mid$(UCase$(testscanres.DBDefRange.Cells(i, 2).value), 1, 7)
            If col2 = "TABLE" Then
               Set keyf = CurrentDB.GetKeyName(col1)
               Exit For
@@ -1129,34 +1107,30 @@ Dim UseRelCol As Boolean
             fiOK = False
             For i = 1 To testscanres.DBDefRange.Rows.count
                 col1 = testscanres.DBDefRange.Cells(i, 1).value
-                col2 = Mid(UCase(testscanres.DBDefRange.Cells(i, 2).value), 1, 7)
-                If UCase(col1) = UCase(fi.name) And col2 <> "TABLE" Then
+                col2 = Mid$(UCase$(testscanres.DBDefRange.Cells(i, 2).value), 1, 7)
+                If UCase$(col1) = UCase$(fi.name) And col2 <> "TABLE" Then
                    fiOK = True
                    Exit For
                 End If
             Next i
 
-            If fiOK = False Then
-                Select Case UCase(fi.name)
-                  Case "VALUE", "COMMENT", "FORMULA", "USERNAME", "EXCELFILE", "TIMESTAMP", "DATAAREA"
-                  Case Else
-                     AddError1 "DE003", fi.name      'DB Column %1 not in DbDefinition
-                End Select
+            If Not fiOK Then
+                If Not IsStandardDefinitionField(fi.name) Then AddError1 "DE003", fi.name
             End If
        Next fi
 
      For i = 1 To testscanres.DBDefRange.Rows.count
         col1 = testscanres.DBDefRange.Cells(i, 1).value
-        col2 = Mid(UCase(testscanres.DBDefRange.Cells(i, 2).value), 1, 7)
+        col2 = Mid$(UCase$(testscanres.DBDefRange.Cells(i, 2).value), 1, 7)
         If col2 <> "TABLE" Then
             fiOK = False
             For Each fi In keyf.TableDefinition
-                If col1 = UCase(fi.name) And UCase(col2) Then
+                If StrComp(col1, fi.name, vbTextCompare) = 0 Then
                     fiOK = True
                     Exit For
                 End If
             Next fi
-            If fiOK = False Then
+            If Not fiOK Then
                 AddError1 "DE004", col1   'Column Name %1 not in Key Family
 
             End If
@@ -1165,25 +1139,25 @@ Dim UseRelCol As Boolean
 '
 ' now test that DB has columns Case "VALUE", "COMMENT", "FORMULA", "USERNAME", "EXCELFILE", "TIMESTAMP", "DATAAREA"
 '
-       If keyf.NameInTabledef("VALUE") = False Then
+       If Not keyf.NameInTabledef("VALUE") Then
           AddError0 "DE019A"     'Key Family database table do not have Value column
        End If
-       If keyf.NameInTabledef("COMMENT") = False Then
+       If Not keyf.NameInTabledef("COMMENT") Then
           AddError0 "DE019B"   ' Key Family database table do not have COMMENT column
        End If
-       If keyf.NameInTabledef("FORMULA") = False Then
+       If Not keyf.NameInTabledef("FORMULA") Then
           AddError0 "DE019C"  ' Key Family database table do not have FORMULA column
        End If
-       If keyf.NameInTabledef("USERNAME") = False Then
+       If Not keyf.NameInTabledef("USERNAME") Then
           AddError0 "DE019D"   'Key Family database table do not have USERNAME column
        End If
-       If keyf.NameInTabledef("EXCELFILE") = False Then
+       If Not keyf.NameInTabledef("EXCELFILE") Then
           AddError0 "DE019E"   'Key Family database table do not have EXCELFILE column
        End If
-        If keyf.NameInTabledef("TIMESTAMP") = False Then
+        If Not keyf.NameInTabledef("TIMESTAMP") Then
           AddError0 "DE019F"   'Key Family database table do not have TIMESTAMP column
        End If
-       If keyf.NameInTabledef("DATAAREA") = False Then
+       If Not keyf.NameInTabledef("DATAAREA") Then
           AddError0 "DE019G"    'Key Family database table do not have DATAAREA column
        End If
 '
@@ -1193,17 +1167,17 @@ Dim UseRelCol As Boolean
 
         If ClassColumnExists Then
            For i = 1 To testscanres.DBDefRange.Rows.count
-              col1 = Trim(testscanres.DBDefRange.Cells(i, 1).value)
-              col2 = Trim(UCase(testscanres.DBDefRange.Cells(i, 2).value))
-              Col3 = Trim(testscanres.DBDefRange.Cells(i, 3).value)
-              If Col3 <> "" Then            ' this is a classname or a periodFormat
-                 If Mid(Col3, 1, 1) <> "#" Then
+              col1 = Trim$(testscanres.DBDefRange.Cells(i, 1).value)
+              col2 = Trim$(UCase$(testscanres.DBDefRange.Cells(i, 2).value))
+              Col3 = Trim$(testscanres.DBDefRange.Cells(i, 3).value)
+              If Len(Col3) <> 0 Then            ' this is a classname or a periodFormat
+                 If Mid$(Col3, 1, 1) <> "#" Then
 '             this is a classname, not a periodFormat
-                     If UCase(Mid(col2, 1, 5)) <> "ROWID" And UCase(Mid(col2, 1, 5)) <> "COLID" And _
-                       UCase(Mid(col2, 1, 6)) <> "LROWID" And UCase(Mid(col2, 1, 6)) <> "TCOLID" And _
-                     UCase(Mid(col2, 1, 8)) <> "CONSTANT" And Mid(col2, 1, 1) <> "#" And Mid(col2, 1, 1) <> "%" And _
-                     UCase(Mid(col2, 1, 5)) <> "WHERE" And Mid(col2, 1, 3) <> "SUM" And Mid(col2, 1, 3) <> "AVG" And _
-                     UCase(Mid(col2, 1, 6)) <> "IGNORE" Then
+                     If UCase$(Mid$(col2, 1, 5)) <> "ROWID" And UCase$(Mid$(col2, 1, 5)) <> "COLID" And _
+                       UCase$(Mid$(col2, 1, 6)) <> "LROWID" And UCase$(Mid$(col2, 1, 6)) <> "TCOLID" And _
+                     UCase$(Mid$(col2, 1, 8)) <> "CONSTANT" And Mid$(col2, 1, 1) <> "#" And Mid$(col2, 1, 1) <> "%" And _
+                     UCase$(Mid$(col2, 1, 5)) <> "WHERE" And Mid$(col2, 1, 3) <> "SUM" And Mid$(col2, 1, 3) <> "AVG" And _
+                     UCase$(Mid$(col2, 1, 6)) <> "IGNORE" Then
                         AddError1 "DE005", Col3 ' Classification ( %1 ) only allowed for (T)RowID, (T)ColID or constant, WHERE, SUM, AVG and IGNORE
                      Else
     '               check that classname is valid
@@ -1216,7 +1190,7 @@ Dim UseRelCol As Boolean
                             Set DimClass = Nothing
                             Set DimClass = CurrentDB.DimensionClasses(col1)     ' test it is the same anyway
                             If Not DimClass Is Nothing Then
-                              If DimClass.classname <> "" Then
+                              If Len(DimClass.classname) <> 0 Then
                                If DimClass.classname <> Col3 Then
                                   AddError1 "DE007", col1  'Classification for  %1 does not fit classification assigned to Dimension
                                 End If
@@ -1244,16 +1218,16 @@ Dim UseRelCol As Boolean
            CurrentDB.LoadCorrespondences
            PeriodLimitExists = False
            For i = 1 To testscanres.DBDefRange.Rows.count
-              col1 = Trim(testscanres.DBDefRange.Cells(i, 1).value)
-              col2 = Trim(UCase(testscanres.DBDefRange.Cells(i, 2).value))
-              Col3 = Trim(testscanres.DBDefRange.Cells(i, 3).value)
-              Col4 = Trim(testscanres.DBDefRange.Cells(i, 4).value)
-              If Mid(Col3, 1, 1) <> "#" Then
-                  If Col4 <> "" Then
+              col1 = Trim$(testscanres.DBDefRange.Cells(i, 1).value)
+              col2 = Trim$(UCase$(testscanres.DBDefRange.Cells(i, 2).value))
+              Col3 = Trim$(testscanres.DBDefRange.Cells(i, 3).value)
+              Col4 = Trim$(testscanres.DBDefRange.Cells(i, 4).value)
+              If Mid$(Col3, 1, 1) <> "#" Then
+                  If Len(Col4) <> 0 Then
                      If testscanres.DefinePut Then
                         AddError0 "DE120"  'Correspondence not allowed with PutDB
                      End If
-                     If Col3 = "" Then
+                     If Len(Col3) = 0 Then
                         AddError0 "DE121"    'Correspondence class requires Basic Class
                      Else
                         Set Corrclass = Nothing
@@ -1264,9 +1238,9 @@ Dim UseRelCol As Boolean
                      End If
                   End If
                Else
-                  If Col4 <> "" Then
-                    If Mid(Col4, 1, 1) = "%" Then
-                       Set gv = CurrentDB.GetDBGlobal(Trim(Mid(col2, 2)))
+                  If Len(Col4) <> 0 Then
+                    If Mid$(Col4, 1, 1) = "%" Then
+                       Set gv = CurrentDB.GetDBGlobal(Trim$(Mid$(col2, 2)))
                        If gv Is Nothing Then
                           AddError1 "DE150", Col4 'Unknown Global variable  %1
                        Else
@@ -1277,7 +1251,7 @@ Dim UseRelCol As Boolean
                         AddError1 "DE130", col1 'Only one dimension may limit the period, dublicate in %1
                      End If
                      PeriodLimitExists = True
-                     If TestPeriodData(Col4) = False Then
+                     If Not TestPeriodData(Col4) Then
                         AddError1 "DE131", col1 'Period (%1) must be yyyy-yyyy
                      End If
                    End If
@@ -1290,24 +1264,24 @@ Dim UseRelCol As Boolean
 '
      WhereError = False
      For i = 1 To testscanres.DBDefRange.Rows.count
-        col1 = Trim(testscanres.DBDefRange.Cells(i, 1).value)
-        col2 = Trim(UCase(testscanres.DBDefRange.Cells(i, 2).value))
+        col1 = Trim$(testscanres.DBDefRange.Cells(i, 1).value)
+        col2 = Trim$(UCase$(testscanres.DBDefRange.Cells(i, 2).value))
 
-        If Mid(col2, 1, 6) = "WHERE(" Then
+        If Mid$(col2, 1, 6) = "WHERE(" Then
             col2 = "WHERE"
-            WhereName = Trim(Mid(testscanres.DBDefRange.Cells(i, 2).value, 8))
+            WhereName = Trim$(Mid$(testscanres.DBDefRange.Cells(i, 2).value, 8))
         End If
-        If Mid(col2, 1, 11) = "WHERELOCAL(" Then
+        If Mid$(col2, 1, 11) = "WHERELOCAL(" Then
            col2 = "WHERE"   ' dont mind here
-           WhereName = Trim(Mid(testscanres.DBDefRange.Cells(i, 2).value, 13))
+           WhereName = Trim$(Mid$(testscanres.DBDefRange.Cells(i, 2).value, 13))
         End If
            If col2 = "WHERE" Then
-              If Mid(WhereName, Len(WhereName) - 1) <> """)" Then
+              If Mid$(WhereName, Len(WhereName) - 1) <> """)" Then
                  AddError1 "DE140", testscanres.DBDefRange.Cells(i, 2).value 'Syntaxerror in WhereClause %1
                  WhereError = True
               Else
-                 WhereName = Mid(WhereName, 1, Len(WhereName) - 2)
-                 addAreaName WhereName
+                 WhereName = Mid$(WhereName, 1, Len(WhereName) - 2)
+                 AddAreaName WhereName
                  Set WhereRange = Nothing
                  Set WhereRange = awb.Names(WhereName).RefersToRange
                  If WhereRange Is Nothing Then
@@ -1345,32 +1319,32 @@ Dim UseRelCol As Boolean
        MultDiv = 0
 
        For i = 1 To testscanres.DBDefRange.Rows.count
-           col1 = Trim(testscanres.DBDefRange.Cells(i, 1).value)
-           col2 = Trim((UCase(testscanres.DBDefRange.Cells(i, 2).value)))
+           col1 = Trim$(testscanres.DBDefRange.Cells(i, 1).value)
+           col2 = Trim$((UCase$(testscanres.DBDefRange.Cells(i, 2).value)))
            Col3 = ""
            If ClassColumnExists Then
-              Col3 = Trim((testscanres.DBDefRange.Cells(i, 3).value))
+              Col3 = Trim$((testscanres.DBDefRange.Cells(i, 3).value))
            End If
            Col4 = ""
            If CorrespondenceColumnExists Then
-              Col4 = Trim((UCase(testscanres.DBDefRange.Cells(i, 4).value)))
+              Col4 = Trim$((UCase$(testscanres.DBDefRange.Cells(i, 4).value)))
            End If
            constno = 1
-           If Mid(col2, 1, 8) = "CONSTANT" Then
-               s = Trim(Mid(col2, 9))
+           If Mid$(col2, 1, 8) = "CONSTANT" Then
+               s = Trim$(Mid$(col2, 9))
               If Len(s) = 1 And s >= "1" And s <= "9" Then
                 col2 = "CONSTANT"
                 constno = s
               End If
            End If
 
-            If Mid(col2, 1, 1) = "#" Then
-                col2ConstPart = Trim(Mid(col2, 2))
+            If Mid$(col2, 1, 1) = "#" Then
+                col2ConstPart = Trim$(Mid$(col2, 2))
                 col2 = "#"
            End If
 
-           If Mid(col2, 1, 1) = "%" Then
-                Set gv = CurrentDB.GetDBGlobal(Trim(Mid(col2, 2)))
+           If Mid$(col2, 1, 1) = "%" Then
+                Set gv = CurrentDB.GetDBGlobal(Trim$(Mid$(col2, 2)))
                 If gv Is Nothing Then
                     AddError1 "DE150", col2 'Unknown Global variable  %1
                     col2ConstPart = ""
@@ -1383,52 +1357,52 @@ Dim UseRelCol As Boolean
 
            col2num = 1
 
-           If Mid(col2, 1, 5) = "ROWID" Then
-               s = Mid(col2, 6)
+           If Mid$(col2, 1, 5) = "ROWID" Then
+               s = Mid$(col2, 6)
               If Len(s) = 1 And s >= "1" And s <= "9" Then
                 col2 = "ROWID"
                 col2num = s
               End If
            End If
 
-            If Mid(col2, 1, 6) = "LROWID" Then
-               s = Mid(col2, 7)
+            If Mid$(col2, 1, 6) = "LROWID" Then
+               s = Mid$(col2, 7)
               If Len(s) = 1 And s >= "1" And s <= "9" Then
                 col2 = "LROWID"
                 col2num = s
               End If
            End If
-           If Mid(col2, 1, 5) = "COLID" Then
-              s = Mid(col2, 6)
+           If Mid$(col2, 1, 5) = "COLID" Then
+              s = Mid$(col2, 6)
               If Len(s) = 1 And s >= "1" And s <= "9" Then
                 col2 = "COLID"
                 col2num = s
               End If
            End If
 
-            If Mid(col2, 1, 6) = "TCOLID" Then
-              s = Mid(col2, 7)
+            If Mid$(col2, 1, 6) = "TCOLID" Then
+              s = Mid$(col2, 7)
               If Len(s) = 1 And s >= "1" And s <= "9" Then
                 col2 = "TCOLID"
                 col2num = s
               End If
            End If
 
-           If Mid(col2, 1, 6) = "WHERE(" Then
+           If Mid$(col2, 1, 6) = "WHERE(" Then
               col2 = "WHERE"
-              WhereName = Trim(Mid(testscanres.DBDefRange.Cells(i, 2).value, 8))
-              WhereName = Mid(WhereName, 1, Len(WhereName) - 2)
+              WhereName = Trim$(Mid$(testscanres.DBDefRange.Cells(i, 2).value, 8))
+              WhereName = Mid$(WhereName, 1, Len(WhereName) - 2)
             End If
-           If Mid(col2, 1, 11) = "WHERELOCAL(" Then
+           If Mid$(col2, 1, 11) = "WHERELOCAL(" Then
               col2 = "WHERELOCAL"
-              WhereName = Trim(Mid(testscanres.DBDefRange.Cells(i, 2).value, 13))
-              WhereName = Mid(WhereName, 1, Len(WhereName) - 2)
+              WhereName = Trim$(Mid$(testscanres.DBDefRange.Cells(i, 2).value, 13))
+              WhereName = Mid$(WhereName, 1, Len(WhereName) - 2)
            End If
 
 
            Select Case col2
            Case "TABLE"
-               If testscanres.TableName = "" Then
+               If Len(testscanres.TableName) = 0 Then
                   testscanres.TableName = col1
                Else
                   AddError1 "DE160", testscanres.DBDefName 'DBdefinition (" %1)  has multiple table-definition "
@@ -1446,11 +1420,11 @@ Dim UseRelCol As Boolean
                   rci.DBFieldName = col1
                   rci.ClassificationName = Col3
                   rci.CorrClassName = Col4
-                  If UCase(rci.DBFieldName) = UCase(Yeardata.YearName) Then
-                     If Mid(rci.ClassificationName, 1, 1) <> "#" And Yeardata.PeriodDefaultFormat <> "" Then
+                  If UCase$(rci.DBFieldName) = UCase$(Yeardata.YearName) Then
+                     If Mid$(rci.ClassificationName, 1, 1) <> "#" And Len(Yeardata.PeriodDefaultFormat) <> 0 Then
                         rci.ClassificationName = Yeardata.PeriodDefaultFormat      ' set default date format
                      End If
-                     If rci.ClassificationName = "" Then
+                     If Len(rci.ClassificationName) = 0 Then
                         rci.ClassificationName = "#yyyy"      ' set default date format
                      End If
                   End If
@@ -1459,7 +1433,7 @@ Dim UseRelCol As Boolean
                   AddError1 "DE161", testscanres.DBDefName  'DBdefinition (%1)  has multiple RowIDs"
 
                End If
-               If rci.CorrClassName <> "" Then
+               If Len(rci.CorrClassName) <> 0 Then
                   If SumAvg = 2 Then
                     AddError1 "DE163", testscanres.DBDefName 'Dbdefinition(%1)   mixes AVG with SUM or Correspondence "
                    End If
@@ -1480,11 +1454,11 @@ Dim UseRelCol As Boolean
                     rci.ClassificationName = Col3
                     rci.CorrClassName = Col4
 
-                    If UCase(rci.DBFieldName) = UCase(Yeardata.YearName) Then
-                        If Mid(rci.ClassificationName, 1, 1) <> "#" And Yeardata.PeriodDefaultFormat <> "" Then
+                    If UCase$(rci.DBFieldName) = UCase$(Yeardata.YearName) Then
+                        If Mid$(rci.ClassificationName, 1, 1) <> "#" And Len(Yeardata.PeriodDefaultFormat) <> 0 Then
                             rci.ClassificationName = Yeardata.PeriodDefaultFormat      ' set default date format
                         End If
-                        If rci.ClassificationName = "" Then
+                        If Len(rci.ClassificationName) = 0 Then
                             rci.ClassificationName = "#yyyy"      ' set default date format
                         End If
                     End If
@@ -1493,7 +1467,7 @@ Dim UseRelCol As Boolean
                   AddError1 "DE162", testscanres.DBDefName   'DBdefinition  (%1)  has multiple ColIds
 
                End If
-               If rci.CorrClassName <> "" Then
+               If Len(rci.CorrClassName) <> 0 Then
                   If SumAvg = 2 Then
                      AddError1 "DE163", testscanres.DBDefName 'Dbdefinition(%1)   mixes AVG with SUM or Correspondence
                    End If
@@ -1530,7 +1504,7 @@ Dim UseRelCol As Boolean
                testscanres.IgnoreFields.Add rci
 
              Case "VALUE"
-               If ValuesField = "" Then
+               If Len(ValuesField) = 0 Then
                   ValuesField = col1
                Else
                   AddError1 "DE190G", testscanres.DBDefName 'DBdefinition  (%1)  has multiple Value fields
@@ -1573,7 +1547,7 @@ Dim UseRelCol As Boolean
                   If Not WhereError Then
                      Set rci = New clsRowColId                 ' save for later check
                      rci.DBFieldName = col1
-                     rci.RowColValue = Trim(awb.Names(WhereName).RefersToRange.value)
+                     rci.RowColValue = Trim$(awb.Names(WhereName).RefersToRange.value)
                      testscanres.WhereFields.Add rci
                   End If
 
@@ -1581,7 +1555,7 @@ Dim UseRelCol As Boolean
                   If Not WhereError Then
                      Set rci = New clsRowColId                 ' save for later check
                      rci.DBFieldName = col1
-                     rci.RowColValue = Trim(MakeRelativeRange(awb, awb.Names(WhereName).RefersToRange, testscanres.DataRange).value)
+                     rci.RowColValue = Trim$(MakeRelativeRange(awb, awb.Names(WhereName).RefersToRange, testscanres.DataRange).value)
                      testscanres.WhereFields.Add rci
                   End If
 
@@ -1591,10 +1565,10 @@ Dim UseRelCol As Boolean
 
                Else
                 Set dbc = testscanres.DBConstants(constno)
-                  If dbc.DBConstant = "" Then
+                  If Len(dbc.DBConstant) = 0 Then
                      AddError1 "DE171", testscanres.DBDefName  'DBdefinition  (%1) refers to constant, but constant Cell is empty
                   End If
-                  If dbc.Used = True Then
+                  If dbc.Used Then
                      AddError1 "DE172", testscanres.DBDefName  'DBdefinition  (%1) refers twice to same constant
                   End If
                   Set rci = New clsRowColId                 ' save for later check
@@ -1614,14 +1588,14 @@ Dim UseRelCol As Boolean
 
 
            Case "COMMENT"
-               If CommentField = "" Then
+               If Len(CommentField) = 0 Then
                   CommentField = col1
                Else
                   AddError1 "DE190A", testscanres.DBDefName 'DBdefinition  (%1)  has multiple Comments fields
                End If
 
            Case "FORMULA"
-               If FormulaField = "" Then
+               If Len(FormulaField) = 0 Then
                   FormulaField = col1
                Else
                   AddError1 "DE190B", testscanres.DBDefName ' DBdefinition  (%1)  has multiple Formula fields
@@ -1629,28 +1603,28 @@ Dim UseRelCol As Boolean
                End If
 
            Case "USERNAME"
-               If UsernameField = "" Then
+               If Len(UsernameField) = 0 Then
                   UsernameField = col1
                Else
                   AddError1 "DE190C", testscanres.DBDefName   ' DBdefinition  (%1)  has multiple Username fields
                End If
 
            Case "TIMESTAMP"
-               If TimeStampField = "" Then
+               If Len(TimeStampField) = 0 Then
                   TimeStampField = col1
                Else
                   AddError1 "DE190D", testscanres.DBDefName  '  DBdefinition  (%1)  has multiple Timestamp fields  "
                End If
 
            Case "ORIGIN", "EXCELFILE"
-               If OriginField = "" Then
+               If Len(OriginField) = 0 Then
                  OriginField = col1
                Else
                   AddError1 "DE190E", testscanres.DBDefName ' DBdefinition  (%1)  has multiple Excelfile fields
                End If
 
            Case "DATAAREA"
-               If DataAreaField = "" Then
+               If Len(DataAreaField) = 0 Then
                   DataAreaField = col1
                Else
                   AddError1 "DE190F", testscanres.DBDefName 'DBdefinition  (%1)  has multiple DataArea fields
@@ -1661,7 +1635,7 @@ Dim UseRelCol As Boolean
            End Select
        Next i
 
-       If testscanres.TableName = "" Then
+       If Len(testscanres.TableName) = 0 Then
                AddError1 "DE180", testscanres.DBDefName ' DBdefinition  (%1) has no table reference
        End If
 
@@ -1701,7 +1675,7 @@ Dim UseRelCol As Boolean
 
        End If
 
-       If UseAbsCol And testscanres.TabDefName <> "" Then
+       If UseAbsCol And Len(testscanres.TabDefName) <> 0 Then
             AddError1 "DE187", testscanres.DBDefName    'DBdefinition  (%1) LROWID may only be used when there is no TabDef
 
        End If
@@ -1734,17 +1708,24 @@ Dim UseRelCol As Boolean
 
        End If
 
-       If UseAbsCol And testscanres.TabDefName <> "" Then
+       If UseAbsCol And Len(testscanres.TabDefName) <> 0 Then
             AddError1 "DE188", testscanres.DBDefName  'DBdefinition  (%1) TCOLID may only be used when there is no TabDef
        End If
 End Function
 
 
-Private Sub addAreaName(an As String)
+Private Function IsStandardDefinitionField(ByVal fieldName As String) As Boolean
+    fieldName = UCase$(fieldName)
+    IsStandardDefinitionField = (fieldName = "VALUE" Or fieldName = "COMMENT" Or _
+        fieldName = "FORMULA" Or fieldName = "USERNAME" Or fieldName = "EXCELFILE" Or _
+        fieldName = "TIMESTAMP" Or fieldName = "DATAAREA")
+End Function
+
+Private Sub AddAreaName(an As String)
 Dim Aname As Variant
 
     On Error Resume Next    ' don't mind dublicates, just skip
-    Aname = UCase(an)
+    Aname = UCase$(an)
     Areanames.Add Aname, Aname
 
 End Sub
@@ -1759,58 +1740,60 @@ Private Function TestDateFormat(data As String, format As String) As Boolean
   Select Case format
       Case "#FYyy":
           If Len(data) <> 4 Then Exit Function
-          If Mid(data, 1, 2) <> "FY" Then Exit Function
-          If Not TestNumeric(Mid(data, 3, 2)) Then Exit Function
+          If Mid$(data, 1, 2) <> "FY" Then Exit Function
+          If Not TestNumeric(Mid$(data, 3, 2)) Then Exit Function
       Case "#CYyy":
           If Len(data) <> 4 Then Exit Function
-          If Mid(data, 1, 2) <> "CY" Then Exit Function
-          If Not TestNumeric(Mid(data, 3, 2)) Then Exit Function
+          If Mid$(data, 1, 2) <> "CY" Then Exit Function
+          If Not TestNumeric(Mid$(data, 3, 2)) Then Exit Function
     Case "#yyyy":
           If Len(data) <> 4 Then Exit Function
           If Not TestNumeric(data) Then Exit Function
     Case "#Fyyyy":
           If Len(data) <> 5 Then Exit Function
-          If Mid(data, 1, 1) <> "F" Then Exit Function
-          If Not TestNumeric(Mid(data, 2, 4)) Then Exit Function
+          If Mid$(data, 1, 1) <> "F" Then Exit Function
+          If Not TestNumeric(Mid$(data, 2, 4)) Then Exit Function
     Case "#Cyyyy":
           If Len(data) <> 5 Then Exit Function
-          If Mid(data, 1, 1) <> "C" Then Exit Function
-          If Not TestNumeric(Mid(data, 2, 4)) Then Exit Function
+          If Mid$(data, 1, 1) <> "C" Then Exit Function
+          If Not TestNumeric(Mid$(data, 2, 4)) Then Exit Function
     Case "#yyyyQq":
           If Len(data) <> 6 Then Exit Function
-          If Not TestNumeric(Mid(data, 1, 4)) Then Exit Function
-          If Mid(data, 5, 1) <> "Q" Then Exit Function
-          If Not TestNumeric(Mid(data, 6, 1)) Then Exit Function
+          If Not TestNumeric(Mid$(data, 1, 4)) Then Exit Function
+          If Mid$(data, 5, 1) <> "Q" Then Exit Function
+          If Not TestNumeric(Mid$(data, 6, 1)) Then Exit Function
     Case "#FyyyyQq":
           If Len(data) <> 7 Then Exit Function
-          If Mid(data, 1, 1) <> "F" Then Exit Function
-          If Not TestNumeric(Mid(data, 2, 4)) Then Exit Function
-          If Mid(data, 6, 1) <> "Q" Then Exit Function
-          If Not TestNumeric(Mid(data, 7, 1)) Then Exit Function
+          If Mid$(data, 1, 1) <> "F" Then Exit Function
+          If Not TestNumeric(Mid$(data, 2, 4)) Then Exit Function
+          If Mid$(data, 6, 1) <> "Q" Then Exit Function
+          If Not TestNumeric(Mid$(data, 7, 1)) Then Exit Function
     Case "#CyyyyQq":
           If Len(data) <> 7 Then Exit Function
-          If Mid(data, 1, 1) <> "C" Then Exit Function
-          If Not TestNumeric(Mid(data, 2, 4)) Then Exit Function
-          If Mid(data, 6, 1) <> "Q" Then Exit Function
-          If Not TestNumeric(Mid(data, 7, 1)) Then Exit Function
+          If Mid$(data, 1, 1) <> "C" Then Exit Function
+          If Not TestNumeric(Mid$(data, 2, 4)) Then Exit Function
+          If Mid$(data, 6, 1) <> "Q" Then Exit Function
+          If Not TestNumeric(Mid$(data, 7, 1)) Then Exit Function
     Case "#yyyyMmm":
           If Len(data) <> 7 Then Exit Function
-          If Not TestNumeric(Mid(data, 1, 4)) Then Exit Function
-          If Mid(data, 5, 1) <> "M" Then Exit Function
-          If Not TestNumeric(Mid(data, 6, 2)) Then Exit Function
+          If Not TestNumeric(Mid$(data, 1, 4)) Then Exit Function
+          If Mid$(data, 5, 1) <> "M" Then Exit Function
+          If Not TestNumeric(Mid$(data, 6, 2)) Then Exit Function
     Case "#FyyyyMmm":
           If Len(data) <> 8 Then Exit Function
-          If Mid(data, 1, 1) <> "F" Then Exit Function
-          If Not TestNumeric(Mid(data, 2, 4)) Then Exit Function
-          If Mid(data, 6, 1) <> "M" Then Exit Function
-          If Not TestNumeric(Mid(data, 7, 2)) Then Exit Function
+          If Mid$(data, 1, 1) <> "F" Then Exit Function
+          If Not TestNumeric(Mid$(data, 2, 4)) Then Exit Function
+          If Mid$(data, 6, 1) <> "M" Then Exit Function
+          If Not TestNumeric(Mid$(data, 7, 2)) Then Exit Function
     Case "#CyyyyMmm":
           If Len(data) <> 8 Then Exit Function
-          If Mid(data, 1, 1) <> "C" Then Exit Function
-          If Not TestNumeric(Mid(data, 2, 4)) Then Exit Function
-          If Mid(data, 6, 1) <> "M" Then Exit Function
-          If Not TestNumeric(Mid(data, 7, 2)) Then Exit Function
-  End Select
+          If Mid$(data, 1, 1) <> "C" Then Exit Function
+          If Not TestNumeric(Mid$(data, 2, 4)) Then Exit Function
+          If Mid$(data, 6, 1) <> "M" Then Exit Function
+          If Not TestNumeric(Mid$(data, 7, 2)) Then Exit Function
+       Case Else
+           Exit Function
+    End Select
   TestDateFormat = True
 End Function
 
@@ -1836,9 +1819,9 @@ Dim i As Integer
 Dim s As String
         TestPeriodData = False
         If Len(data) <> 9 Then Exit Function
-        If Not TestNumeric(Mid(data, 1, 4)) Then Exit Function
-        If Mid(data, 5, 1) <> "-" Then Exit Function
-        If Not TestNumeric(Mid(data, 6, 4)) Then Exit Function
+        If Not TestNumeric(Mid$(data, 1, 4)) Then Exit Function
+        If Mid$(data, 5, 1) <> "-" Then Exit Function
+        If Not TestNumeric(Mid$(data, 6, 4)) Then Exit Function
 
         TestPeriodData = True
 End Function
@@ -1851,7 +1834,7 @@ Dim s As String
     TestNumeric = False
     l = Len(data)
     For i = 1 To l
-        s = Mid(data, i, 1)
+        s = Mid$(data, i, 1)
         If s < "0" Or s > "9" Then Exit Function
     Next i
     TestNumeric = True
@@ -1862,7 +1845,7 @@ Private Sub ErrorMsg(ErrorCode As String)
        MsgBox GetErrMsg(ErrorCode), vbExclamation, "Nadabas"
 End Sub
 
- Private Sub setErrorHeader(k As Long)
+ Private Sub SetErrorHeader(k As Long)
         ErrorHeader = GetErrMsg2("MS001", CStr(k), testscanres.DataAreaName)   'Processing DBLinks line no %1 (Datarea: %2)
  End Sub
 
@@ -1911,7 +1894,7 @@ End Sub
 
    Private Sub DoAddError(ErrorCode As String, Newerror As String)
 Dim emsg As ClsErrormessage
-   If ErrorHeader <> "" Then
+   If Len(ErrorHeader) <> 0 Then
    Set emsg = New ClsErrormessage
       emsg.ecode = ""
       emsg.ErrorText = ErrorHeader

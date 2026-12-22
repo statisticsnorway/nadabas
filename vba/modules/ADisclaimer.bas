@@ -1,4 +1,5 @@
 Attribute VB_Name = "ADisclaimer"
+Option Explicit
 '
 ' NADABAS is developed by Søren Netterstrøm, Statistics Denmark
 ' in cooperation with Jan Redeby, Statistics Sweden

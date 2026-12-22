@@ -84,20 +84,21 @@ Dim first As Boolean
     frmClassification.Initialize doManage
     frmClassification.Show vbModal
     Select Case frmClassification.Returncode
-    Case 0
-       ' no action
     Case 1
 ' new
-     createClassWorkbook frmClassification.ClassnameToEdit, True
+     CreateClassWorkbook frmClassification.ClassnameToEdit, True
     Case 2
 ' edit
-     createClassWorkbook frmClassification.ClassnameToEdit, True
-     fillClassWorkbook CurrentDB.Classifications(frmClassification.ClassnameToEdit), True
+     CreateClassWorkbook frmClassification.ClassnameToEdit, True
+     FillClassWorkbook CurrentDB.Classifications(frmClassification.ClassnameToEdit), True
     Case 3
 '
 ' export classifications
 '
     ExportClassifications
+    Case Else
+        Unload frmClassification
+        Exit Sub
     End Select
 
     Unload frmClassification
@@ -125,7 +126,7 @@ Dim n As Long
     For Each DCItem In Dimensions
        For Each Keyname In CurrentDB.KeyNames
               For Each field In Keyname.TableDefinition
-                  If UCase(field.name) = UCase(DCItem.Dimensionname) Then
+                  If UCase$(field.name) = UCase$(DCItem.Dimensionname) Then
                      If field.Length < minlen Then
                         minlen = field.Length
                      End If
@@ -146,7 +147,7 @@ Dim n As Long
            s = s & vbCrLf & CItem.code
         End If
     Next CItem
-    If s <> "" Then
+    If Len(s) <> 0 Then
        MsgBox GetMsg("M041") & s 'Following codes are too long to fit
     End If
 

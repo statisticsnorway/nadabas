@@ -47,14 +47,14 @@ Public Function KillDropbox() As Boolean
 
     For Each Process In objProcessSet
         If StrComp(Process.name, "Dropbox.exe", vbTextCompare) = 0 Then
-            If RestartCommand = "" Then
-                If IsNull(Process.commandline) Then GoTo TerminateFailed
+            If Len(RestartCommand) = 0 Then
+                If IsNull(Process.commandline) Then Exit Function
                 GetRestart CStr(Process.commandline)
-                If RestartCommand = "" Then GoTo TerminateFailed
+                If Len(RestartCommand) = 0 Then Exit Function
             End If
 
             terminateResult = Process.Terminate
-            If terminateResult <> 0 Then GoTo TerminateFailed
+            If terminateResult <> 0 Then Exit Function
             terminatedAny = True
         End If
     Next Process
@@ -63,7 +63,7 @@ Public Function KillDropbox() As Boolean
     Set objServices = Nothing
 
     For n = 1 To 10
-        If TestDropBoxActive = False Then
+        If Not TestDropBoxActive Then
             KillDropbox = True
             DropboxHasBeenKilled = terminatedAny
             Exit Function
@@ -102,7 +102,7 @@ Public Sub RestartDropbox()
     Dim result As Long
     Dim processID As Long
 
-    If DropboxHasBeenKilled = False Or RestartCommand = "" Then Exit Sub
+    If Not DropboxHasBeenKilled Or Len(RestartCommand) = 0 Then Exit Sub
 
     On Error GoTo RestartFailed
     Set objServices = GetObject("winmgmts:Win32_Process")

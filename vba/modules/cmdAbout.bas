@@ -3,7 +3,7 @@ Option Explicit
 Option Private Module
 
 
-Public Sub showAbout()
+Public Sub ShowAbout()
 ' *******************
 ' called from Ribbon
 ' *******************

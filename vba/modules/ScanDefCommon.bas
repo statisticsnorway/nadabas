@@ -5,7 +5,7 @@ Option Explicit
 '  these module contains functions that are share between ScanTableDef and ScanTableDefTest
 '
 '
-Public Sub setHyperLinks(DBLinksRange As Range)
+Public Sub SetHyperLinks(DBLinksRange As Range)
 '
 ' set hyperlnks from DBLinks
 '
@@ -17,7 +17,7 @@ Dim Cell As Range
       For j = 1 To 3
         For i = 1 To DBLinksRange.Rows.count
             Set Cell = DBLinksRange.Cells(i, j)
-            If Trim(Cell.value) <> "" Then
+            If Len(Trim$(Cell.value)) <> 0 Then
              x = Cell.Interior.colorindex     ' save color, it is destryed by delete
              Cell.Hyperlinks.Delete
              Cell.Interior.colorindex = x     ' set color back
@@ -42,13 +42,13 @@ Dim RowHasCode As Boolean
 Dim ColHasCode As Boolean
       RowHasCode = False
       For c = 1 To scres.RowIdCount
-            If Trim(scres.RowIdRange.Cells(row, c).value) <> "" Then
+            If Len(Trim$(scres.RowIdRange.Cells(row, c).value)) <> 0 Then
                RowHasCode = True
             End If
       Next c
       ColHasCode = False
       For r = 1 To scres.ColIdCount
-          If Trim(scres.orgColIdRange.Cells(r, col).value) <> "" Then
+          If Len(Trim$(scres.orgColIdRange.Cells(r, col).value)) <> 0 Then
              ColHasCode = True
           End If
       Next r
@@ -68,8 +68,8 @@ Dim s As String
 
        If scanref.TabDefType = 1 Then
            For j = 1 To scanref.RowIdCount
-             s = Trim(scanref.RowIdRange.Cells(i, j).value)
-             If s <> "" Then
+             s = Trim$(scanref.RowIdRange.Cells(i, j).value)
+             If Len(s) <> 0 Then
                 RowHasGetOrPut = True
              End If
            Next j
@@ -77,7 +77,7 @@ Dim s As String
         End If
 
         For j = 1 To scanref.ColIdRange.Columns.count
-            s = UCase(Trim(scanref.InteriorTabDefRange.Cells(i, j).value))
+            s = UCase$(Trim$(scanref.InteriorTabDefRange.Cells(i, j).value))
             If s = "GETDB" Or s = "PUTDB" Then
                RowHasGetOrPut = True
                Exit For
@@ -98,8 +98,8 @@ Dim s As String
 
         If scanref.TabDefType = 1 Then
            For i = 1 To scanref.ColIdCount
-             s = Trim(scanref.ColIdRange.Cells(i, j).value)
-             If s <> "" Then
+             s = Trim$(scanref.ColIdRange.Cells(i, j).value)
+             If Len(s) <> 0 Then
                 ColHasGetOrPut = True
              End If
            Next i
@@ -109,7 +109,7 @@ Dim s As String
 
 
           For i = 1 To scanref.InteriorTabDefRange.Rows.count
-            s = UCase(Trim(scanref.InteriorTabDefRange.Cells(i, j).value))
+            s = UCase$(Trim$(scanref.InteriorTabDefRange.Cells(i, j).value))
             If s = "GETDB" Or s = "PUTDB" Then
                ColHasGetOrPut = True
                Exit For
@@ -140,7 +140,7 @@ Dim lastrow As Integer
 
       SetTabDefRange = False
 
-      If scres.TabDefName <> "" Then
+      If Len(scres.TabDefName) <> 0 Then
         Set scres.TabdefRange = awb.Names(scres.TabDefName).RefersToRange
         scres.TabDefType = 0
         SetTabDefRange = True

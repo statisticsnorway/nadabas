@@ -307,7 +307,7 @@ Dim ReplacementCompleted As Boolean
    Set awb = OpenForTest(NewFileName)
    If awb Is Nothing Then Exit Sub
 
-   If Not testLinksRange(awb) Then
+   If Not TestLinksRange(awb) Then
       MsgBox GetMsg("M098") & vbCrLf & GetMsg("M095B"), vbOKOnly  'New file not a NADABAS-workbook/Operation cancelled
       GoTo CloseTestBook
    End If

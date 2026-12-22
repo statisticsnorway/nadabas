@@ -18,12 +18,12 @@ Dim Cdir  As String
     On Error Resume Next
 
     Cdir = CurDir
-     If CurrentDB.DBFullName <> "" Then
+     If Len(CurrentDB.DBFullName) <> 0 Then
        ChDir (GetPath(CurrentDB.DBFullName))
     End If
     ftop = Application.GetOpenFilename("Access Database(*.accdb),*.accbb", 1, GetMsg("M204"))   'Select database
 
-    If ftop <> False Then
+    If VarType(ftop) = vbString Then
        CurrentDB.DBFullName = ftop
        CurrentDB.DBType = accdb
        GetAccDBName = True
@@ -41,7 +41,7 @@ Public Function GetDocumentFileName() As String
 '
 Dim Res As Variant
    Res = Application.GetOpenFilename("Word documents(*.doc;*.docx;*.docm), *.doc;*.docx;*.docm,All files (*.*),*.*", , GetMsg("M205")) 'Find file
-   If Res = False Then
+   If VarType(Res) = vbBoolean Then
       GetDocumentFileName = ""
     Else
       GetDocumentFileName = Res

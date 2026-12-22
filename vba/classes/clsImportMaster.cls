@@ -52,7 +52,7 @@ Public Function Prepare(ByVal info As clsWorkBookInfo, ByVal incomingPath As Str
         If StrComp(opened.Name, GetFilename(masterPath), vbTextCompare) = 0 Then GoTo Failed
         If StrComp(opened.Name, GetFilename(incomingPath), vbTextCompare) = 0 Then GoTo Failed
     Next opened
-    If fsFileIsReadOnly(masterPath) Then GoTo Failed
+    If FsFileIsReadOnly(masterPath) Then GoTo Failed
     stamp = FileDateTime(masterPath)
     bytes = FileLen(masterPath)
     Set wb = Inspect(masterPath, True)
@@ -110,7 +110,7 @@ Public Function SaveReturned(ByRef incoming As Workbook, ByVal markerName As Str
     fso.CreateTextFile(candidate, False).Close
     stagePath = candidate
     recoveryPath = token & ".previous"
-    If fsFileExists(recoveryPath) Then GoTo Failed
+    If FsFileExists(recoveryPath) Then GoTo Failed
     Application.DisplayAlerts = False
     marker.Visible = xlSheetHidden
     marker.Delete
@@ -131,7 +131,7 @@ Public Function SaveReturned(ByRef incoming As Workbook, ByVal markerName As Str
     ReleaseGuard
     If ReplaceFile(StrPtr(masterPath), StrPtr(stagePath), StrPtr(recoveryPath), 0, 0, 0) = 0 Then
         failure = "Windows " & CStr(Err.LastDllError)
-        If Not fsFileExists(masterPath) And fsFileExists(recoveryPath) Then Name recoveryPath As masterPath
+        If Not FsFileExists(masterPath) And FsFileExists(recoveryPath) Then Name recoveryPath As masterPath
         GoTo Failed
     End If
     SaveReturned = True
@@ -149,9 +149,9 @@ Failed:
     If Not incoming Is Nothing Then incoming.Close SaveChanges:=False
     Set incoming = Nothing
     ReleaseGuard
-    If fsFileExists(masterPath) Then RemoveTemporaryFile stagePath
+    If FsFileExists(masterPath) Then RemoveTemporaryFile stagePath
     If Len(recoveryPath) > 0 Then
-        If fsFileExists(recoveryPath) Then failure = failure & vbCrLf & recoveryPath
+        If FsFileExists(recoveryPath) Then failure = failure & vbCrLf & recoveryPath
     End If
     MsgBox GetMsg1("MasterImportFailed", masterPath) & vbCrLf & failure, vbExclamation, "NADABAS"
 End Function
@@ -174,7 +174,7 @@ Private Sub RemoveTemporaryFile(ByVal ownedPath As String)
     If Len(ownedPath) = 0 Then Exit Sub
     If StrComp(GetPath(ownedPath), GetPath(masterPath), vbTextCompare) <> 0 Then Exit Sub
     If StrComp(ownedPath, masterPath, vbTextCompare) = 0 Then Exit Sub
-    If fsFileExists(ownedPath) Then
+    If FsFileExists(ownedPath) Then
         Kill ownedPath
     End If
 End Sub

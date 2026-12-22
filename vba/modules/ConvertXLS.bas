@@ -68,8 +68,8 @@ Private Function ConvertOneWorkbook(ByVal info As clsWorkBookInfo) As Boolean
         End If
         target = GetPath(source) & info.WorkbookName & ".xlsb"
         backup = GetPath(source) & "Backup_" & info.WorkbookName & "." & ext
-        If fsFileExists(backup) Then message = GetMsg("M190")
-        If fsFileExists(target) Then message = GetMsg("M191")
+        If FsFileExists(backup) Then message = GetMsg("M190")
+        If FsFileExists(target) Then message = GetMsg("M191")
     End If
     If Len(message) > 0 Then GoTo Report
     For Each opened In Workbooks
@@ -82,21 +82,21 @@ Private Function ConvertOneWorkbook(ByVal info As clsWorkBookInfo) As Boolean
     Application.AutomationSecurity = msoAutomationSecurityForceDisable
     Set wb = Workbooks.Open(Filename:=source, UpdateLinks:=0, AddToMru:=False)
     Application.AutomationSecurity = oldSecurity
-    If wb.ReadOnly And Not fsFileIsReadOnly(source) Then
+    If wb.ReadOnly And Not FsFileIsReadOnly(source) Then
         message = GetMsg("ConvertCloseFile")
         GoTo Report
     End If
     message = GetMsg("M198")
     If Not EnsureWorkbookPasswordForConversion(wb) Then GoTo Report
     If ufConvertXLS.StopRequested Then GoTo Report
-    If fsFileExists(target) Or fsFileExists(backup) Then
+    If FsFileExists(target) Or FsFileExists(backup) Then
         message = GetMsg("M191")
         GoTo Report
     End If
     message = GetMsg("M194")
     wb.SaveAs Filename:=target, FileFormat:=xlExcel12, ReadOnlyRecommended:=wb.ReadOnlyRecommended, CreateBackup:=False
     If StrComp(wb.FullName, target, vbTextCompare) <> 0 Or Not wb.Saved Or wb.FileFormat <> xlExcel12 Then GoTo Report
-    If Not fsFileExists(target) Then GoTo Report
+    If Not FsFileExists(target) Then GoTo Report
     If FileLen(target) = 0 Then GoTo Report
     wb.Close SaveChanges:=False
     Set wb = Nothing

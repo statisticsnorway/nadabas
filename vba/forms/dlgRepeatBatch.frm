@@ -27,9 +27,10 @@ Private Sub cmdOK_Click()
 On Error GoTo someerror
    cancel = False
    MaxRepeatNo = txtMax
-   If MaxRepeatNo < 1 Or MaxRepeatNo > 50 Then GoTo someerror
-   Me.Hide
-   Exit Sub
+    If MaxRepeatNo >= 1 And MaxRepeatNo <= 50 Then
+        Me.Hide
+        Exit Sub
+    End If
 someerror:
    MsgBox GetMsg("M061"), vbOKOnly   'Repeat must be a number between 1 and 50
 

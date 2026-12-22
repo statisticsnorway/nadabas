@@ -52,7 +52,7 @@ if (-not [IO.Path]::IsPathFullyQualified($Output) -or (Test-Path -LiteralPath $O
 if ((Get-FileHash -LiteralPath $Workbook).Hash -ne $digest) { throw "Use the approved $workbookVersion NADABAS.xlam." }
 Assert-Publisher $Workbook
 if ($repair) {
-    if (!$WorkbookReleaseDirectory) { throw 'Setup 6.2.14.5 requires the published compact pilot release directory.' }
+    if (-not $WorkbookReleaseDirectory) { throw 'Setup 6.2.14.5 requires the published compact pilot release directory.' }
     $releasePath = (Resolve-Path -LiteralPath $WorkbookReleaseDirectory).Path
     & dotnet run --project (Join-Path $repo 'dotnet/tools/Nadabas.FeedSigning') -c Release -p:RestoreLockedMode=true -- verify-pilot-approval $releasePath
     if ($LASTEXITCODE) { throw 'The approved pilot workbook and its publisher must verify before signing Setup.' }

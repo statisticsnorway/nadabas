@@ -28,7 +28,7 @@ Private Sub cmdFind_Click()
 
 Dim s As String
     s = BrowseFolder(Me.lblSelectFolder.Caption)
-    If s <> "" Then
+    If Len(s) <> 0 Then
         txtFolder = s
     End If
 End Sub
@@ -41,12 +41,12 @@ Private Sub cmdOK_Click()
    Dim bp As String
       bp = DropBackSlash(Me.txtFolder)
       If Len(bp) >= Len(getBasepath) Then
-        If getBasepath = Mid(bp, 1, Len(getBasepath)) Then
+        If getBasepath = Mid$(bp, 1, Len(getBasepath)) Then
            MsgBox GetMsg("M050"), vbOKOnly   'Backuppath must not be within basepath
            Exit Sub
         End If
       End If
-    If txtTemplate = "" Then
+    If Len(txtTemplate.Value) = 0 Then
       MsgBox GetMsg("M051"), vbOKOnly         'Please enter template for folder
       Exit Sub
     End If

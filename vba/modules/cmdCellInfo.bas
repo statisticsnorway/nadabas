@@ -77,8 +77,8 @@ Dim ssql As String
     ssql = scanres.qSQLWhoUse
 
     For Each rci In scanres.RowIDFields
-        rci.RowColValue = Trim(scanres.RowIdRange.Cells(RelRow, rci.RowColNumber).value)
-        If rci.CorrAlias <> "" Then
+        rci.RowColValue = Trim$(scanres.RowIdRange.Cells(RelRow, rci.RowColNumber).value)
+        If Len(rci.CorrAlias) <> 0 Then
             CellID = CellID & rci.DBFieldName & "(corr):= " & rci.RowColValue & vbCrLf
             ssql = ssql & InBTF(rci.CorrAlias, "Tocode") & " = " & InQ(rci.RowColValue) & " AND "
         Else
@@ -88,8 +88,8 @@ Dim ssql As String
     Next rci
 
     For Each rci In scanres.ColIdFields
-        rci.RowColValue = Trim(scanres.ColIdRange.Cells(rci.RowColNumber, RelCol).value)
-        If rci.CorrAlias <> "" Then
+        rci.RowColValue = Trim$(scanres.ColIdRange.Cells(rci.RowColNumber, RelCol).value)
+        If Len(rci.CorrAlias) <> 0 Then
             CellID = CellID & rci.DBFieldName & "(corr):= " & rci.RowColValue & vbCrLf
             ssql = ssql & InBTF(rci.CorrAlias, "Tocode") & " = " & InQ(rci.RowColValue) & " AND "
         Else
@@ -99,7 +99,7 @@ Dim ssql As String
      Next rci
 
     For Each rci In scanres.ConstFields
-        If rci.CorrAlias <> "" Then
+        If Len(rci.CorrAlias) <> 0 Then
             CellID = CellID & rci.DBFieldName & "(corr):= " & rci.RowColValue & vbCrLf
             ssql = ssql & InBTF(rci.CorrAlias, "Tocode") & " = " & InQ(rci.RowColValue) & " AND "
         Else
@@ -157,7 +157,7 @@ Dim Mess As String
         Mess = Mess & "from   : " & CellOrigin & " / " & CellDataArea
         If MultipleSource Then
            Mess = Mess & vbCrLf & GetMsg1("M034", CStr(NumberOfCells)) ' Cell is sum/avg of & NumberOfCells & cells
-           If SameData = False Then
+           If Not SameData Then
               Mess = Mess & vbCrLf & GetMsg("M035")    'Cell comes from multiple files/data Areas, only first is listed
            End If
         End If
@@ -213,24 +213,24 @@ Dim DBLinksRange As Range
                RelRow = 1
                RelCol = 1
 
-               If Not s = Mid("RC:RC", 1, Len(s)) Then
-                  If Mid(s, 1, 2) = "R[" Then
+               If Not s = Mid$("RC:RC", 1, Len(s)) Then
+                  If Mid$(s, 1, 2) = "R[" Then
                     Start = 3                     ' jump R[
                     Slen = InStr(Start, s, "]") - Start
                     If Slen > 0 Then
-                       RelRow = Mid(s, Start, Slen) + 1
+                       RelRow = Mid$(s, Start, Slen) + 1
                     End If
                   End If
                   Start = InStr(s, "C[") + 2
                   If Start > 2 Then
                      Slen = InStr(Start, s, "]") - Start
                      If Slen > 0 Then               ' migth just be C if first col.
-                        RelCol = Mid(s, Start, Slen) + 1
+                        RelCol = Mid$(s, Start, Slen) + 1
                     End If
                   End If
                 End If
                 If scanres.TabDefType = 0 Then
-                   GetPut = UCase(scanres.InteriorTabDefRange.Cells(RelRow, RelCol).value)
+                   GetPut = UCase$(scanres.InteriorTabDefRange.Cells(RelRow, RelCol).value)
                    If Not (GetPut = "GETDB" Or GetPut = "PUTDB") Then
                      ErrorInfo = 4
                      Exit Function
@@ -261,5 +261,7 @@ Private Sub GetRelError()
         MsgBox GetMsg("M039"), vbInformation, "Nadabas" 'Active cell not part of a data area
     Case 4:
         MsgBox GetMsg("M040"), vbInformation, "Nadabas" 'Active cell part of dataarea, but no GetDB or PutDB in Tabbef
+        Case Else
+            Exit Sub
     End Select
 End Sub

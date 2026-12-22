@@ -65,7 +65,7 @@ Dim DimensionLength As Long
        Exit Sub
     End If
 
-    txtName.Text = Trim(cbName.value)
+    txtName.Text = Trim$(cbName.value)
 
 
     If Len(txtName.Text) < 1 Then
@@ -117,7 +117,7 @@ Dim Keyname As String
 '
 ' test name of family (only A-Z)
 '
-    Keyname = Trim(txtKeyName.Text)
+    Keyname = Trim$(txtKeyName.Text)
     l = Len(Keyname)
     If l = 0 Then
        MsgBox GetMsg("M078"), vbCritical  'Please enter a key family name
@@ -154,13 +154,13 @@ Dim Keyname As String
 
 
     valuetype = 0
-    If obSingle.value = True Then
+    If obSingle.value Then
        valuetype = 1
     End If
-    If obDouble.value = True Then
+    If obDouble.value Then
        valuetype = 2
     End If
-    If obText.value = True Then
+    If obText.value Then
        valuetype = 3
     End If
     If valuetype = 0 Then
@@ -169,7 +169,7 @@ Dim Keyname As String
     End If
 
 
-    If KeyFamilyCreate(Keyname, DimensionNamesForKeyFamily, valuetype) = False Then Exit Sub
+    If Not KeyFamilyCreate(Keyname, DimensionNamesForKeyFamily, valuetype) Then Exit Sub
 
 
     Me.Hide
@@ -189,18 +189,17 @@ Private Function KeyFamilyCreate(FName As String, Dimensions As Collection, valu
 '  crerate the table
 '
 
-    If Not CreateNewKeyFam(FName, Dimensions, valuetype) Then GoTo someerror
+    If Not CreateNewKeyFam(FName, Dimensions, valuetype) Then
+        MsgBox err.Description
+        KeyFamilyDelete FName
+        Exit Function
+    End If
 
     CurrentDB.AddKeyname (FName)
 
     CurrentDB.DimensionsIsLoaded = False
     CurrentDB.KeynamesIsLoaded = False
     KeyFamilyCreate = True
-    Exit Function
-someerror:
-    MsgBox err.Description
-    KeyFamilyDelete FName   ' get rid of whats done
-    Exit Function
 End Function
 
 
@@ -217,7 +216,7 @@ Dim lng As String
 
 
 Dim l As Long
-Dim marray()
+Dim marray() As Variant
    If ListBox1.ListIndex < 0 Then Exit Sub
    If ListBox1.ListIndex >= ListBox1.ListCount - 1 Then Exit Sub
    l = ListBox1.ListIndex
@@ -238,7 +237,7 @@ End Sub
 
 
 Private Sub cmdUp_Click()
-Dim marray()
+Dim marray() As Variant
 Dim l As Long
 Dim nam As Variant
 Dim lng As Variant

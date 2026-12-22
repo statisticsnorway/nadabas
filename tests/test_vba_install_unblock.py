@@ -72,8 +72,15 @@ class InstallSourceDiscoveryTests(unittest.TestCase):
         self.assertIn("AI.Installed = False", managed)
         self.assertNotIn("DeleteInstalledNadabasAddIn", managed)
         self.assertLess(install.index("FileCopy sSourceXlam"), install.index(managed))
-        self.assertIn("For Each AI In disabledLoaders", install)
-        self.assertIn("AI.Installed = True", install)
+        self.assertIn("RestoreDisabledAddIns legacyAddIn, disabledLoaders", install)
+        restore = procedure(self.source, "Private Sub RestoreDisabledAddIns", "End Sub")
+        self.assertIn("For Each AI In disabledLoaders", restore)
+        self.assertIn("If Not SetInstalledState(AI, True) Then", restore)
+        state = procedure(
+            self.source, "Private Function SetInstalledState", "End Function"
+        )
+        self.assertIn("AI.Installed = enabled", state)
+        self.assertIn("SetInstalledState = (AI.Installed = enabled)", state)
 
     def test_managed_loader_detection_uses_the_exact_per_user_paths(self):
         detection = procedure(

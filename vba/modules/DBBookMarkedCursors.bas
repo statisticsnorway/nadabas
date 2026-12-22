@@ -52,6 +52,8 @@ Dim usesql As String
            usesql = scanres.qSQLCorr
            scanres.ValuesField = "SUM_" & scanres.ValuesField
            scanres.TimeStampField = "SUM_" & scanres.TimeStampField
+        Case Else
+            err.Raise vbObjectError + 6003, "GetBookMarkedCursor", "Unsupported aggregation mode."
       End Select
       If TestOnly Then
          CreateSnapshot usesql
@@ -81,12 +83,12 @@ Dim usesql As String
         clsRowColId = ""
         For n = 1 To scanres.RowIDFields.count
             Set rci = scanres.RowIDFields(CStr(n))
-            clsRowColId = clsRowColId & ul & Trim(GetColumn(rci.DBFieldName))
+            clsRowColId = clsRowColId & ul & Trim$(GetColumnNull(rci.DBFieldName))
             ul = Usersettings.Sepchar
         Next n
         For n = 1 To scanres.ColIdFields.count
             Set rci = scanres.ColIdFields(CStr(n))
-            clsRowColId = clsRowColId & ul & Trim(GetColumn(rci.DBFieldName))
+            clsRowColId = clsRowColId & ul & Trim$(GetColumnNull(rci.DBFieldName))
             ul = Usersettings.Sepchar
         Next n
 

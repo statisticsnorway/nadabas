@@ -39,7 +39,7 @@ Public Sub Initialize(BasefolderInfo As clsBasePath)
 End Sub
 
 Private Sub CheckBox1_Click()
-    If CheckBox1.value = True Then
+    If CheckBox1.value Then
        cmdFind.Enabled = False
        txtFolder.Enabled = False
        txtFolder.Text = GetPath(CurrentDB.DBFullName)
@@ -57,7 +57,7 @@ End Sub
 Private Sub cmdFind_Click()
 Dim s As String
     s = BrowseFolder(Me.lblSelectFolder.Caption)
-    If s <> "" Then
+    If Len(s) <> 0 Then
         txtFolder = s
     End If
 End Sub
@@ -67,8 +67,8 @@ Private Sub cmdOK_Click()
 ' test that folder exists
 '
 Dim s As String
-    s = DropBackSlash(Trim(txtFolder.Text))
-    If Not fsFoldersExists(s) Then
+    s = DropBackSlash(Trim$(txtFolder.Text))
+    If Not FsFoldersExists(s) Then
        MsgBox GetMsg("M065"), vbCritical  'The selected folder does not exist
        Exit Sub
     End If

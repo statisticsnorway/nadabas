@@ -23,7 +23,7 @@ Private Sub cmdFind_Click()
 
 Dim s As String
     s = BrowseFolder("Select folder")
-    If s <> "" Then
+    If Len(s) <> 0 Then
         txtFolder = s
     End If
 End Sub
@@ -34,11 +34,11 @@ End Sub
 
 Private Sub cmdOK_Click()
 
-    If txtFolder = "" Then
+    If Len(txtFolder.Value) = 0 Then
       MsgBox GetMsg("M150"), vbOKOnly     'Please enter template for folder
       Exit Sub
     End If
-    If txtFilename = "" Then
+    If Len(txtFilename.Value) = 0 Then
       MsgBox GetMsg("M151"), vbOKOnly 'Please enter fielname
       Exit Sub
     End If

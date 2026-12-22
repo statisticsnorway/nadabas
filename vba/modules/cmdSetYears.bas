@@ -44,18 +44,18 @@ Dim Pstart As String
 Dim PEnd As String
 
     PeriodName = rci.DBFieldName
-    Pstart = Mid(rci.PeriodLimit, 1, 4)
-    PEnd = Mid(rci.PeriodLimit, 6, 4)
+    Pstart = Mid$(rci.PeriodLimit, 1, 4)
+    PEnd = Mid$(rci.PeriodLimit, 6, 4)
 
     PeriodShortFormat = False
     Select Case rci.PeriodFormat
       Case "#FYyy"
-          PeriodStart = "FY" & Mid(Pstart, 3, 2)
-          PeriodEnd = "FY" & Mid(PEnd, 3, 2)
+          PeriodStart = "FY" & Mid$(Pstart, 3, 2)
+          PeriodEnd = "FY" & Mid$(PEnd, 3, 2)
           PeriodShortFormat = True
       Case "#CYyy"
-          PeriodStart = "CY" & Mid(Pstart, 3, 2)
-          PeriodEnd = "CY" & Mid(PEnd, 3, 2)
+          PeriodStart = "CY" & Mid$(Pstart, 3, 2)
+          PeriodEnd = "CY" & Mid$(PEnd, 3, 2)
           PeriodShortFormat = True
       Case "#yyyy"
           PeriodStart = Pstart
@@ -84,7 +84,9 @@ Dim PEnd As String
       Case "#CyyyyMmm"
            PeriodStart = "C" & Pstart & "M01"
            PeriodEnd = "C" & PEnd & "M12"
-      End Select
+        Case Else
+            err.Raise vbObjectError + 6005, "SetPeriod", "Unsupported period format."
+    End Select
       If PeriodStart = PeriodEnd Then
           PeriodSelect = InB(PeriodName) & " = " & InQ(PeriodStart)
       Else
@@ -131,7 +133,7 @@ Public Sub GetYear()
         Yeardata.YearStart = GetColumnbyNum(1)
         Yeardata.YearEnd = GetColumnbyNum(2)
         On Error Resume Next       ' year may not contain last column
-        Yeardata.PeriodDefaultFormat = Trim(GetColumnbyNum(3))
+        Yeardata.PeriodDefaultFormat = Trim$(GetColumnbyNum(3))
 
         If Yeardata.YearStart = Yeardata.YearEnd Then
            Yeardata.YearSelect = InB(Yeardata.YearName) & " = " & InQ(Yeardata.YearStart)
@@ -155,7 +157,7 @@ Public Function TestYear(name As String, val As String) As Boolean
 '
 
     TestYear = False
-    If UCase(name) <> UCase(PeriodName) Then Exit Function
+    If UCase$(name) <> UCase$(PeriodName) Then Exit Function
     DropYear = False
     If DropTestYear Then Exit Function          ' used by cmdCellInfo
     If PeriodShortFormat Then

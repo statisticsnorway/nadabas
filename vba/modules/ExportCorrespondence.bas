@@ -49,8 +49,8 @@ Dim m As Integer
 
 
     Do While Not CursorEoF
-           cSource = Trim(GetColumn("FromClass"))
-           CTarget = Trim(GetColumn("ToClass"))
+           cSource = Trim$(GetColumn("FromClass"))
+           CTarget = Trim$(GetColumn("ToClass"))
            cName = cSource & "_" & CTarget
            Set corr = CurrentDB.Correspondences(cName)
            OrderedList.Add corr
@@ -96,11 +96,11 @@ Dim m As Integer
            oldsource = corr.Sourceclass
            NeedNew = True
            CorrSheet.name = corr.Sourceclass
-           formatExpSheet corr
+           FormatExpSheet corr
            FillSourceclass CurrentDB.Classifications(corr.Sourceclass)
            targetcol = 3
         End If
-        formatTarget corr, targetcol
+        FormatTarget corr, targetcol
         FillTarger corr, CurrentDB.Classifications(corr.Sourceclass), CurrentDB.Classifications(corr.TargetClass), targetcol
         targetcol = targetcol + 2
     Next corr
@@ -120,7 +120,7 @@ Private Sub DoAutofix(targetcol As Integer)
 
 End Sub
 
-Private Sub formatExpSheet(corr As clsCorrespondence)
+Private Sub FormatExpSheet(corr As clsCorrespondence)
 '
 ' formater Nyt sheet
 '
@@ -170,7 +170,7 @@ Private Sub formatExpSheet(corr As clsCorrespondence)
 
 End Sub
 
-Private Sub formatTarget(corr As clsCorrespondence, targetcol As Integer)
+Private Sub FormatTarget(corr As clsCorrespondence, targetcol As Integer)
 '
 ' formater kolonner for taget
 '
@@ -272,7 +272,7 @@ Dim rowno As Integer
 End Sub
 
 
-Public Sub createCorrWorkbook(corr As clsCorrespondence, toedit As Boolean)
+Public Sub CreateCorrWorkbook(corr As clsCorrespondence, toedit As Boolean)
 
 '
 '     open an Empty workbook where the class will be entered into
@@ -389,7 +389,7 @@ Private Sub Protectsheet()
 End Sub
 
 
-Public Sub fillCorrWorkbook(corr As clsCorrespondence)
+Public Sub FillCorrWorkbook(corr As clsCorrespondence)
 Dim CItem As clsCorrItem
 Dim n As Long
 Dim leng As Single

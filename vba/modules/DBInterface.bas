@@ -47,29 +47,16 @@ Public Function CreateCursor(ssql As String) As Boolean
     AddToSQLLog "Cursor = "
     AddToSQLLog ssql
 
-    Select Case CurrentDB.DBType
-    Case Sqlexpress
-        Set rs = New ADODB.Recordset
+    Set rs = New ADODB.Recordset
+    If CurrentDB.DBType = Sqlexpress Then
         rs.Open ssql, CurrentDB.DBCnn, adOpenKeyset, adLockBatchOptimistic
-        rs.CacheSize = 10000
-        If rs.state = adStateOpen Then
-           CreateCursor = True
-        Else
-           CreateCursor = False
-        End If
-
-     Case accdb
-       Set rs = New ADODB.Recordset
-       rs.Open ssql, CurrentDB.DBCnn, adOpenStatic, adLockPessimistic
-       rs.CacheSize = 10000
-       If rs.state = adStateOpen Then
-          CreateCursor = True
-       Else
-          CreateCursor = False
-       End If
-    End Select
-
-
+    ElseIf CurrentDB.DBType = accdb Then
+        rs.Open ssql, CurrentDB.DBCnn, adOpenStatic, adLockPessimistic
+    Else
+        err.Raise vbObjectError + 6002, "DBInterface.CreateCursor", "Unsupported database type."
+    End If
+    rs.CacheSize = 10000
+    CreateCursor = (rs.state = adStateOpen)
 
     qcursorRead = 0
     qcursorUpdate = 0
@@ -87,19 +74,24 @@ someerror:
    LastCursorErrorNumber = errorNumber
    LastCursorErrorDescription = errorDescription
 
-   On Error Resume Next
-   If Not rs Is Nothing Then
-      If rs.state = adStateOpen Then rs.Close
-   End If
-   Set rs = Nothing
-   On Error GoTo 0
-
-   AddToSQLLog "Creater Cursor failed " & vbCrLf & _
-           errorNumber & ":" & errorDescription
+   DiscardFailedCursor
+   LogDatabaseFailure "CreateCursor failed " & vbCrLf & _
+                      errorNumber & ": " & errorDescription
    CreateCursor = False
 End Function
 
+' Never call CloseCursor here. It submits pending batch updates.
+Public Sub DiscardFailedCursor()
+    On Error Resume Next
+    If CursorIsOpen Then rs.Close
+    Set rs = Nothing
+End Sub
 
+Private Sub LogDatabaseFailure(ByVal message As String)
+    ' A closed log workbook must not replace the original ADO error.
+    On Error Resume Next
+    AddToSQLLog message
+End Sub
 
 
 Public Sub CreateGetCursor(ssql As String)
@@ -109,15 +101,15 @@ Dim s As String
     AddToSQLLog ssql
     On Error GoTo sqlError
 
-    Select Case CurrentDB.DBType
-      Case Sqlexpress
-         Set RSGet = New ADODB.Recordset
-         RSGet.Open ssql, CurrentDB.DBCnn, adOpenStatic, adLockBatchOptimistic
-      Case accdb
-         Set RSGet = New ADODB.Recordset
-         RSGet.Open ssql, CurrentDB.DBCnn, adOpenStatic, adLockPessimistic
-         RSGet.CacheSize = 10000
-    End Select
+    Set RSGet = New ADODB.Recordset
+    If CurrentDB.DBType = Sqlexpress Then
+        RSGet.Open ssql, CurrentDB.DBCnn, adOpenStatic, adLockBatchOptimistic
+    ElseIf CurrentDB.DBType = accdb Then
+        RSGet.Open ssql, CurrentDB.DBCnn, adOpenStatic, adLockPessimistic
+        RSGet.CacheSize = 10000
+    Else
+        err.Raise vbObjectError + 6002, "DBInterface.CreateGetCursor", "Unsupported database type."
+    End If
 
     GcursorRead = 0
     GcursorUpdate = 0
@@ -151,7 +143,6 @@ Public Sub CreateSnapshot(ssql As String)
     Dim errorDescription As String
     Dim errorSource As String
     Dim providerDetails As String
-    Dim providerError As ADODB.Error
     Dim message As String
 
     On Error GoTo badsql
@@ -173,18 +164,8 @@ badsql:
     errorDescription = err.Description
     errorSource = err.Source
 
-    On Error Resume Next
-    For Each providerError In CurrentDB.DBCnn.Errors
-        providerDetails = providerDetails & vbCrLf & _
-                          providerError.Number & ": " & providerError.Description
-    Next providerError
-    CurrentDB.DBCnn.Errors.Clear
-
-    If Not rs Is Nothing Then
-        If rs.state = adStateOpen Then rs.Close
-    End If
-    Set rs = Nothing
-    On Error GoTo 0
+    providerDetails = SnapshotProviderDetails()
+    DiscardFailedCursor
 
     message = "Unable to create a database snapshot." & vbCrLf & _
               "Original error " & errorNumber & ": " & errorDescription
@@ -196,12 +177,32 @@ badsql:
     End If
     message = message & vbCrLf & vbCrLf & "SQL:" & vbCrLf & ssql
 
-    AddToSQLLog message
+    LogDatabaseFailure message
 
     If errorNumber = 0 Then errorNumber = vbObjectError + 6001
     err.Raise errorNumber, "DBInterface.CreateSnapshot", message
 
+End Sub
 
+Private Function SnapshotProviderDetails() As String
+    Dim providerError As ADODB.Error
+    ' The connection may already be unavailable. Keep any details read so far.
+    On Error GoTo Unavailable
+    For Each providerError In CurrentDB.DBCnn.Errors
+        SnapshotProviderDetails = SnapshotProviderDetails & vbCrLf & _
+                                  providerError.Number & ": " & providerError.Description
+    Next providerError
+    CurrentDB.DBCnn.Errors.Clear
+    Exit Function
+Unavailable:
+    Exit Function
+End Function
+
+' Let the save caller handle update failures before reporting success.
+Public Sub FinishSaveCursor()
+    If rs.LockType = adLockBatchOptimistic Then rs.UpdateBatch
+    rs.Close
+    Set rs = Nothing
 End Sub
 
 Public Sub CloseCursor()
@@ -497,7 +498,7 @@ End Sub
 Public Sub PutColumnNull(colname As String, newval As Variant)
 
      On Error GoTo putcolerr
-     If newval = "" Then
+     If Len(newval) = 0 Then
        rs.fields(colname).value = Null
      Else
         rs.fields(colname).value = newval

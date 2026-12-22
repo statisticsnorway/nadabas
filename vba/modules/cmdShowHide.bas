@@ -107,20 +107,20 @@ Dim rDBDefRange As Range
 Dim DBLinksRange As Range
 Dim ExchLinksRange As Range
 
-   If testDBLinksRange(awb) Then
+   If TestDBLinksRange(awb) Then
       Set DBLinksRange = GetDBLinksRange(awb)
        For k = 1 To DBLinksRange.Rows.count
-           sTabDefName = Trim(DBLinksRange.Cells(k, 2).value)
-           sDBDefName = Trim(DBLinksRange.Cells(k, 3).value)
+           sTabDefName = Trim$(DBLinksRange.Cells(k, 2).value)
+           sDBDefName = Trim$(DBLinksRange.Cells(k, 3).value)
 
-           If sTabDefName <> "" Then
+           If Len(sTabDefName) <> 0 Then
                Set rTabDefRange = awb.Names(sTabDefName).RefersToRange
                sheetname = rTabDefRange.Worksheet.name
                Set ASheet = awb.Sheets(sheetname)
                ASheet.Visible = Visability
            End If
 
-           If sDBDefName <> "" Then
+           If Len(sDBDefName) <> 0 Then
               Set rDBDefRange = awb.Names(sDBDefName).RefersToRange
               sheetname = rDBDefRange.Worksheet.name
               Set ASheet = awb.Sheets(sheetname)
@@ -135,20 +135,20 @@ Dim ExchLinksRange As Range
    End If
 
    If TestExchLinksRange(awb) Then
-      Set ExchLinksRange = getExchLinksRange(awb)
+      Set ExchLinksRange = GetExchLinksRange(awb)
       For k = 1 To ExchLinksRange.Rows.count
-          sTabDefName = Trim(ExchLinksRange.Cells(k, 2).value)
-          sDBDefName = Trim(ExchLinksRange.Cells(k, 3).value)
+          sTabDefName = Trim$(ExchLinksRange.Cells(k, 2).value)
+          sDBDefName = Trim$(ExchLinksRange.Cells(k, 3).value)
 
 
-           If sTabDefName <> "" Then
+           If Len(sTabDefName) <> 0 Then
                Set rTabDefRange = awb.Names(sTabDefName).RefersToRange
                sheetname = rTabDefRange.Worksheet.name
                Set ASheet = awb.Sheets(sheetname)
                ASheet.Visible = Visability
            End If
 
-           If sDBDefName <> "" Then
+           If Len(sDBDefName) <> 0 Then
               Set rDBDefRange = awb.Names(sDBDefName).RefersToRange
               sheetname = rDBDefRange.Worksheet.name
               Set ASheet = awb.Sheets(sheetname)
@@ -173,7 +173,7 @@ Dim ExchLinksRange As Range
      ASheet.Visible = Visability
   End If
 
-  If setDBGlobalsRange(awb) Then
+  If SetDBGlobalsRange(awb) Then
     sheetname = DBGlobalsRange.Worksheet.name
     Set ASheet = ActiveWorkbook.Sheets(sheetname)
     If ASheet.Index > DBLinksIndex Then

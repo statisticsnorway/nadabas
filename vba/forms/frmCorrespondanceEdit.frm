@@ -131,14 +131,14 @@ Dim ClItem As clsClassItem
     End If
     Set Tnode = mcTree.ActiveNode
 
-    If (Mid(Tnode.key, 1, 1) <> "T") Then
+    If (Mid$(Tnode.key, 1, 1) <> "T") Then
          MsgBox GetMsg("M072"), vbOKOnly     ' Please select a target
        Exit Sub
     End If
 
   Set clTarget = Tnode.tag
   For n = 0 To lbSourceCodes.ListCount - 1
-       If lbSourceCodes.Selected(n) = True Then
+       If lbSourceCodes.Selected(n) Then
            Set ClItem = Source.Items(n + 1)
            Set Coitem = New clsCorrItem
            Coitem.SourceCode = ClItem.code
@@ -148,7 +148,7 @@ Dim ClItem As clsClassItem
   Next n
 
      For n = lbSourceCodes.ListCount - 1 To 0 Step -1
-       If lbSourceCodes.Selected(n) = True Then
+       If lbSourceCodes.Selected(n) Then
           lbSourceCodes.RemoveItem (n)
            Source.Items.Remove (n + 1)
        End If
@@ -176,7 +176,7 @@ Dim ClItem As clsClassItem
     End If
     Set Tnode = mcTree.ActiveNode
 
-    If (Mid(Tnode.key, 1, 1) = "T") Then
+    If (Mid$(Tnode.key, 1, 1) = "T") Then
         MsgBox GetMsg("M074"), vbOKOnly    'Selected item must be a source node
        Exit Sub
     End If

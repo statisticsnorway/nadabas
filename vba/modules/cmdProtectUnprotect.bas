@@ -38,7 +38,7 @@ Dim DBLinksRange As Range
        Set ASheet = awb.Sheets(sheetname)
 
 
-       If ASheet.ProtectContents = False Then  ' nothing protected so far
+       If Not ASheet.ProtectContents Then  ' nothing protected so far
           ASheet.Cells.Locked = False          ' unlock all cells
                                                ' else don't change protection of cells
        End If
@@ -53,10 +53,9 @@ Dim DBLinksRange As Range
             Set datacell = scanres.DataRange.Cells(i, j)
             datacell.Locked = False
             If scanres.TabDefType = 0 Then
-                Select Case UCase(Trim(scanres.InteriorTabDefRange.Cells(i, j).value))
-                Case "GETDB":
+                If UCase$(Trim$(scanres.InteriorTabDefRange.Cells(i, j).value)) = "GETDB" Then
                     datacell.Locked = True
-                End Select
+                End If
             Else
                 If scanres.DefineGet Then
                     If CellToBeIncluded(i, j, scanres) Then
@@ -65,7 +64,7 @@ Dim DBLinksRange As Range
                 End If
             End If
 
-            If datacell.HasFormula = True Then
+            If datacell.HasFormula Then
                 datacell.Locked = True
             End If
         Next j
@@ -107,14 +106,14 @@ Dim DBLinksRange As Range
    Set DBLinksRange = GetLinksRange(awb)
 
    For k = 1 To DBLinksRange.Rows.count
-       DataArName = Trim(DBLinksRange.Cells(k, 1).value)
+       DataArName = Trim$(DBLinksRange.Cells(k, 1).value)
        Set DataArRange = awb.Names(DataArName).RefersToRange
        sheetname = DataArRange.Worksheet.name
        Set ASheet = awb.Sheets(sheetname)
 
        ASheet.Unprotect                        ' unprotect sheet in order to be able to modify cells
 
-       If ASheet.ProtectContents = False Then  ' nothing protected so far
+       If Not ASheet.ProtectContents Then  ' nothing protected so far
           ASheet.Cells.Locked = False          ' unlock all cells
                                                ' else don't change protection of cells
        End If

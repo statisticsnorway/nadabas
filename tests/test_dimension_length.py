@@ -25,7 +25,7 @@ def test_form_checks_add_and_finish_before_long_conversion_or_creation():
     assert finish.index("TryDimensionLength") < finish.index(
         "FN.Length = DimensionLength"
     )
-    assert finish.index("TryDimensionLength") < finish.index("If KeyFamilyCreate(")
+    assert finish.index("TryDimensionLength") < finish.index("If Not KeyFamilyCreate(")
     create = procedure(source, "Private Function KeyFamilyCreate(", "End Function")
     assert create.index("CreateNewKeyFam(") < create.index("CurrentDB.AddKeyname")
     for body in (add, finish):

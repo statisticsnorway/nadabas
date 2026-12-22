@@ -10,7 +10,7 @@ Public Sub SetRowValueAndTestForDropYear(i As Long, scanres As clsScanTableDefRe
 Dim rci As clsRowColId
         DropYear = False
         For Each rci In scanres.RowIDFields
-           rci.RowColValue = Trim(scanres.RowIdRange.Cells(i, rci.RowColNumber).value)
+           rci.RowColValue = Trim$(scanres.RowIdRange.Cells(i, rci.RowColNumber).value)
            If TestYear(rci.DBFieldName, rci.RowColValue) Then Exit Sub
         Next rci
 End Sub
@@ -19,7 +19,7 @@ Public Sub SetColValueAndTestForDropYear(j As Long, scanres As clsScanTableDefRe
 Dim rci As clsRowColId
         DropYear = False
         For Each rci In scanres.ColIdFields
-           rci.RowColValue = Trim(scanres.ColIdRange.Cells(rci.RowColNumber, j).value)
+           rci.RowColValue = Trim$(scanres.ColIdRange.Cells(rci.RowColNumber, j).value)
            If TestYear(rci.DBFieldName, rci.RowColValue) Then Exit Sub
         Next rci
 End Sub

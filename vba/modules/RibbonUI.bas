@@ -127,7 +127,7 @@ End Function
 
 Private Sub CheckDBLinks()
 Dim DBLinksRange As Range
-         If Not testDBLinksRange(ActiveWorkbook) Then Exit Sub
+         If Not TestDBLinksRange(ActiveWorkbook) Then Exit Sub
          Set DBLinksRange = GetDBLinksRange(ActiveWorkbook)
          If CurrentWBData Is Nothing Then Exit Sub
          TestGetAndPut CurrentWBData, DBLinksRange
@@ -172,7 +172,7 @@ End Sub
 Private Sub CheckExchLinks()
 Dim ExchLinksRange As Range
          If Not TestExchLinksRange(ActiveWorkbook) Then Exit Sub
-         Set ExchLinksRange = getExchLinksRange(ActiveWorkbook)
+         Set ExchLinksRange = GetExchLinksRange(ActiveWorkbook)
          If CurrentWBData Is Nothing Then Exit Sub
 
          TestExchGetAndPut CurrentWBData, ExchLinksRange
@@ -210,7 +210,7 @@ Private Function TemplateVisible() As Boolean
 Dim DBLinksRange As Range
        TemplateVisible = True
         If CurrentWBData Is Nothing Then Exit Function
-        If Not testDBLinksRange(ActiveWorkbook) Then Exit Function
+        If Not TestDBLinksRange(ActiveWorkbook) Then Exit Function
         If Not CurrentWBData.wbHasDBLinks Then Exit Function
        Set DBLinksRange = GetDBLinksRange(ActiveWorkbook)
        If DBLinksRange.Worksheet.Visible = xlSheetVisible Then
@@ -229,7 +229,7 @@ End Function
 '    DataAreasProtected = False
 '    If ActiveWorkbook Is Nothing Then Exit Function
 '    If CurrentWBData Is Nothing Then Exit Function
-'    If Not testDBLinksRange(ActiveWorkbook) Then Exit Function
+'    If Not TestDBLinksRange(ActiveWorkbook) Then Exit Function
 '    If Not CurrentWBData.wbHasDBLinks Then Exit Function
 '    Set DBLinksRange = GetDBLinksRange(ActiveWorkbook)
 '    DataAreasProtected = True                ' assume they are unless startbook
@@ -501,7 +501,7 @@ End Sub
 
 Public Sub ListReservedClick(control As IRibbonControl)
     If IsAddInAlive Then
-        cmdWorkBookStatus.cmdListReservedWBs
+        cmdWorkBookStatus.CmdListReservedWBs
         DoInvalidateIf
     End If
 End Sub
@@ -865,7 +865,7 @@ Sub EnabledDesignGroup(control As IRibbonControl, ByRef returnedVal)
     returnedVal = False
     If CurrentWBData Is Nothing Then Exit Sub
 
-    returnedVal = TemplateVisible And testDBLinksRange(ActiveWorkbook)
+    returnedVal = TemplateVisible And TestDBLinksRange(ActiveWorkbook)
     Exit Sub
 err:
     returnedVal = False
@@ -877,7 +877,7 @@ Sub EnabledGlobalNames(control As IRibbonControl, ByRef returnedVal)
     returnedVal = False
     If CurrentWBData Is Nothing Then Exit Sub
     If Not CurrentDB.GlobalsExists Then Exit Sub
-    returnedVal = TemplateVisible And testDBLinksRange(ActiveWorkbook)
+    returnedVal = TemplateVisible And TestDBLinksRange(ActiveWorkbook)
     Exit Sub
 err:
     returnedVal = False
@@ -1463,7 +1463,7 @@ End Sub
 'Callback for btnAbout onAction
 Public Sub AboutClick(control As IRibbonControl)
     If IsAddInAlive Then
-        cmdAbout.showAbout
+        cmdAbout.ShowAbout
     End If
 End Sub
 '

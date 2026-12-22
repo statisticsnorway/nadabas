@@ -46,7 +46,7 @@ End Function
 
 
 
-Public Sub testTrace_close(Aname As String)
+Public Sub TestTrace_Close(Aname As String)
 '
 ' trace workbook is beeing cloed
 '

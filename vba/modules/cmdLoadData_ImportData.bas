@@ -748,7 +748,7 @@ Dim k As Long
 Dim scanres As clsScanTableDefResults
 Dim DBLinksRange As Range
 
-    If Not testLinksRange(ActiveWorkbook) Then Exit Sub
+    If Not TestLinksRange(ActiveWorkbook) Then Exit Sub
     On Error GoTo quit:
     Set DBLinksRange = GetLinksRange(ActiveWorkbook)
     For k = 1 To DBLinksRange.Rows.count                              ' scan true DBLinks on line at a time
@@ -840,7 +840,7 @@ Dim DBLinksRange As Range
 
    Set awb = GetAwb
 
-   If Not testLinksRange(awb) Then Exit Sub
+   If Not TestLinksRange(awb) Then Exit Sub
    Set DBLinksRange = GetLinksRange(awb)
    On Error GoTo 0
    If DBLinksRange.Rows.count = 1 And DBLinksRange.Columns.count = 1 Then Exit Sub           ' this is just a test book

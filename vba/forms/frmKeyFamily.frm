@@ -93,13 +93,13 @@ Dim where As String
        MsgBox GetMsg("M085"), vbExclamation   'Select a dimension
        Exit Sub
     End If
-    If txtValueToRemove.Visible = False Then
+    If Not txtValueToRemove.Visible Then
        txtValueToRemove.Visible = True
        lblRemoveWhere.Visible = True
        txtValueToRemove.Text = ""
        Exit Sub
     End If
-    If txtValueToRemove.Text = "" Then  'Enter a value
+    If Len(txtValueToRemove.Text) = 0 Then  'Enter a value
        MsgBox GetMsg("M088"), vbExclamation
     End If
     where = lbDimensions.Text & " = " & InQ(txtValueToRemove.Text)
@@ -215,7 +215,6 @@ Dim Keyname As String
         lbWorkBooks.Column(1, n) = s
         n = n + 1
     Next wb
-    txtValueType.Text = " "
     Select Case valuetype
          Case ADOX.DataTypeEnum.adVarWChar:
          txtValueType.Text = "Text"
@@ -223,7 +222,9 @@ Dim Keyname As String
         txtValueType.Text = "Double"
      Case ADOX.DataTypeEnum.adSingle:
         txtValueType.Text = "Single"
-     End Select
+        Case Else
+            txtValueType.Text = " "
+    End Select
     UpdateStructureAvailability
 End Sub
 
@@ -260,7 +261,7 @@ Dim field As clsFieldNames
     If keyf Is Nothing Then Exit Sub
     If keyf.TableDefinition.count = 0 Then Exit Sub
     For Each field In keyf.TableDefinition
-        If UCase(field.name) = "VALUE" Then Exit For  ' drop rest
+        If UCase$(field.name) = "VALUE" Then Exit For  ' drop rest
         Names.Add field.name
         varlen.Add field.Length
     Next field

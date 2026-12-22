@@ -18,10 +18,10 @@ Dim FailureMessage As String
 Dim RollbackMessage As String
 Dim OriginalRenamed As Boolean
 Dim TemporaryPromoted As Boolean
-Dim rs As ADODB.Recordset
 Dim TransactionStarted As Boolean
 Dim DatabaseOpened As Boolean
 Dim SchemaCommitted As Boolean
+Dim CommitAttempted As Boolean
 Dim RestoreConnection As Boolean
 Dim PreviousConnectionMode As Long
 Dim StructureChangesStarted As Boolean
@@ -48,7 +48,7 @@ Dim StructureChangesStarted As Boolean
     CurrentDB.LoadKeyNames
     CurrentDB.LoadDimensions
     If Not SchemaDraftDiffers(KeyFamilyName, Dimensions, ErrorMessage) Then
-       If ErrorMessage = "" Then
+       If Len(ErrorMessage) = 0 Then
           MsgBox "The proposed schema is identical to the current schema.", _
                  vbInformation, "NADABAS"
        Else
@@ -125,6 +125,7 @@ Dim StructureChangesStarted As Boolean
        err.Raise vbObjectError + 6204, "ApplySchemaDraft", ErrorMessage
     End If
 
+    CommitAttempted = True
     CurrentDB.DBCnn.CommitTrans
     TransactionStarted = False
     SchemaCommitted = True
@@ -140,6 +141,7 @@ Dim StructureChangesStarted As Boolean
     CurrentDB.KeynamesIsLoaded = False
     CurrentDB.LoadKeyNames
     CurrentDB.LoadDimensions
+    DatabaseOpened = False
     CloseDB
 
     ApplySchemaDraft = True
@@ -149,22 +151,21 @@ Dim StructureChangesStarted As Boolean
 
 ApplyFailed:
     FailureMessage = err.Description
-    On Error Resume Next
-    If Not rs Is Nothing Then rs.Close
-    Set rs = Nothing
     If TransactionStarted Then
-       err.Clear
-       CurrentDB.DBCnn.RollbackTrans
-       If err.Number = 0 Then
+       If TryRollbackSchema(FailureMessage) Then
           OriginalRenamed = False
           TemporaryPromoted = False
-       Else
-          FailureMessage = FailureMessage & vbCrLf & "Transaction rollback failed: " & err.Description
+       ElseIf CommitAttempted Then
+          ' The commit may have reached the server. Do not rename tables on an unknown outcome.
+          If DatabaseOpened Then CloseMigrationDatabase FailureMessage
+          MsgBox "The database could not confirm the schema change. Reopen the database " & _
+                 "and check the original, temporary and recovery tables before retrying." & _
+                 vbCrLf & FailureMessage, vbCritical, "NADABAS"
+          Exit Function
        End If
     End If
-    On Error GoTo 0
     If SchemaCommitted Then
-       If DatabaseOpened Then CloseDB
+       If DatabaseOpened Then CloseMigrationDatabase FailureMessage
        MsgBox "The empty key-family structure was updated, but its metadata could not be refreshed. " & _
               "Reopen the database before continuing." & vbCrLf & FailureMessage, vbExclamation, "NADABAS"
        Exit Function
@@ -195,16 +196,8 @@ ApplyFailed:
        End If
     End If
 
-    If RestoreConnection Then
-       On Error Resume Next
-       err.Clear
-       KeyFamilyEditPolicy.ReopenStructureConnection CurrentDB.DBCnn, _
-           CurrentDB.DBCat, CurrentDB.DBConnectionString, PreviousConnectionMode
-       If err.Number <> 0 Then FailureMessage = FailureMessage & vbCrLf & _
-           "The normal connection could not be restored. Reopen the database."
-       On Error GoTo 0
-    End If
-    If DatabaseOpened Then CloseDB
+    If RestoreConnection Then RestoreMigrationConnection PreviousConnectionMode, FailureMessage
+    If DatabaseOpened Then CloseMigrationDatabase FailureMessage
     If Not StructureChangesStarted Then
        MsgBox "Structure editing could not start. The key-family structure was not changed." & _
               vbCrLf & vbCrLf & FailureMessage, vbExclamation, "NADABAS"
@@ -215,6 +208,33 @@ ApplyFailed:
               "recovery tables before trying again.", vbCritical, "NADABAS"
     End If
 End Function
+
+Private Function TryRollbackSchema(ByRef FailureMessage As String) As Boolean
+    On Error GoTo RollbackFailed
+    CurrentDB.DBCnn.RollbackTrans
+    TryRollbackSchema = True
+    Exit Function
+RollbackFailed:
+    FailureMessage = FailureMessage & vbCrLf & "Transaction rollback failed: " & err.Description
+End Function
+
+Private Sub RestoreMigrationConnection(ByVal PreviousConnectionMode As Long, ByRef FailureMessage As String)
+    On Error GoTo RestoreFailed
+    KeyFamilyEditPolicy.ReopenStructureConnection CurrentDB.DBCnn, _
+        CurrentDB.DBCat, CurrentDB.DBConnectionString, PreviousConnectionMode
+    Exit Sub
+RestoreFailed:
+    FailureMessage = FailureMessage & vbCrLf & _
+        "The normal connection could not be restored. Reopen the database."
+End Sub
+
+Private Sub CloseMigrationDatabase(ByRef FailureMessage As String)
+    On Error GoTo CloseFailed
+    CloseDB
+    Exit Sub
+CloseFailed:
+    FailureMessage = FailureMessage & vbCrLf & "Database cleanup failed: " & err.Description
+End Sub
 
 Private Function BuildDraftDimensions(DimensionList As Object, _
                                       ByRef Dimensions As Collection, _
@@ -238,13 +258,13 @@ Dim i As Long
     End If
 
     For i = 0 To DimensionList.ListCount - 1
-       DimensionName = Trim(CStr(DimensionList.Column(0, i)))
+       DimensionName = Trim$(CStr(DimensionList.Column(0, i)))
        If Not TestValidname(DimensionName, "Dimension ") Then
           ErrorMessage = "Invalid dimension name: " & DimensionName
           Exit Function
        End If
        DimensionLength = CLng(DimensionList.Column(1, i))
-       If DimensionName = "" Then
+       If Len(DimensionName) = 0 Then
           ErrorMessage = "Dimension names cannot be empty."
           Exit Function
        End If
@@ -255,7 +275,7 @@ Dim i As Long
        End If
 
        On Error Resume Next
-       SeenNames.Add DimensionName, UCase(DimensionName)
+       SeenNames.Add DimensionName, UCase$(DimensionName)
        If err.Number <> 0 Then
           err.Clear
           On Error GoTo 0
@@ -270,7 +290,7 @@ Dim i As Long
        field.Length = DimensionLength
        Dimensions.Add field
 
-       If ProposedSchema <> "" Then ProposedSchema = ProposedSchema & ", "
+       If Len(ProposedSchema) <> 0 Then ProposedSchema = ProposedSchema & ", "
        ProposedSchema = ProposedSchema & DimensionName & _
                         "(" & CStr(DimensionLength) & ")"
     Next i
@@ -295,7 +315,7 @@ Dim ExistingIndex As Long
     End If
 
     For Each ExistingField In keyf.TableDefinition
-       If UCase(ExistingField.name) = "VALUE" Then Exit For
+       If UCase$(ExistingField.name) = "VALUE" Then Exit For
        ExistingIndex = ExistingIndex + 1
        If ExistingIndex > Dimensions.count Then
           SchemaDraftDiffers = True
@@ -320,15 +340,15 @@ Dim Candidate As String
 Dim Suffix As Long
 
     BaseName = Prefix
-    If KeyFamilyName <> "" Then
-       BaseName = BaseName & Left(KeyFamilyName, 35) & "_"
+    If Len(KeyFamilyName) <> 0 Then
+       BaseName = BaseName & Left$(KeyFamilyName, 35) & "_"
     End If
-    BaseName = BaseName & Format(Now, "yyyymmdd_hhnnss")
-    Candidate = Left(BaseName, 64)
+    BaseName = BaseName & Format$(Now, "yyyymmdd_hhnnss")
+    Candidate = Left$(BaseName, 64)
 
     Do While DBTableExists(Candidate)
        Suffix = Suffix + 1
-       Candidate = Left(BaseName, 60) & "_" & CStr(Suffix)
+       Candidate = Left$(BaseName, 60) & "_" & CStr(Suffix)
     Loop
     UniqueMigrationTableName = Candidate
 End Function
@@ -386,18 +406,18 @@ Dim ErrorMessage As String
        Exit Sub
     End If
 
-    KeyFamilyName = Trim(InputBox( _
+    KeyFamilyName = Trim$(InputBox( _
        "Key family to inspect in the active workbook:", _
        "Preview key-family migration"))
-    If KeyFamilyName = "" Then Exit Sub
+    If Len(KeyFamilyName) = 0 Then Exit Sub
 
-    OldDimensionName = Trim(InputBox( _
+    OldDimensionName = Trim$(InputBox( _
        "Existing dimension name:", "Preview key-family migration"))
-    If OldDimensionName = "" Then Exit Sub
+    If Len(OldDimensionName) = 0 Then Exit Sub
 
-    NewDimensionName = Trim(InputBox( _
+    NewDimensionName = Trim$(InputBox( _
        "Proposed new dimension name:", "Preview key-family migration"))
-    If NewDimensionName = "" Then Exit Sub
+    If Len(NewDimensionName) = 0 Then Exit Sub
 
     If Not RenameDimensionInWorkbookDefinitions(awb, KeyFamilyName, _
               OldDimensionName, NewDimensionName, False, _
@@ -423,7 +443,7 @@ End Sub
 Public Sub PreviewSchemaChange(ChangeType As String, _
                                KeyFamilyName As String, _
                                SelectedDimensionName As String)
-    ChangeType = Trim(UCase(ChangeType))
+    ChangeType = Trim$(UCase$(ChangeType))
 
     Select Case ChangeType
     Case "RENAME"
@@ -458,7 +478,7 @@ Dim i As Long
 
     Separator = ""
     For Each field In keyf.TableDefinition
-       If UCase(field.name) = "VALUE" Then Exit For
+       If UCase$(field.name) = "VALUE" Then Exit For
        OldSchema = OldSchema & Separator & field.name & _
                    "(" & CStr(field.Length) & ")"
        Separator = ", "
@@ -504,6 +524,7 @@ Dim ErrorMessage As String
 Dim BlockTop As Long
 Dim SummaryRow As Long
 Dim MissingCount As Long
+Dim DatabaseOpened As Boolean
 
     PrepareActiveWorkbookMigration = False
     Set awb = ActiveWorkbook
@@ -520,7 +541,7 @@ Dim MissingCount As Long
 
     Set DefinitionNames = GetKeyFamilyDBDefinitionNames( _
                              awb, KeyFamilyName, ErrorMessage)
-    If ErrorMessage <> "" Then
+    If Len(ErrorMessage) <> 0 Then
        MsgBox ErrorMessage, vbExclamation, "NADABAS"
        Exit Function
     End If
@@ -539,9 +560,11 @@ Dim MissingCount As Long
 
     On Error GoTo PrepareFailed
     OpenDb
+    DatabaseOpened = True
     CurrentDB.LoadKeyNames
     CurrentDB.LoadDimensions
     Set keyf = CurrentDB.GetKeyName(KeyFamilyName)
+    DatabaseOpened = False
     CloseDB
     If keyf Is Nothing Then
        MsgBox "Key family " & KeyFamilyName & " was not found.", _
@@ -608,10 +631,9 @@ Dim MissingCount As Long
     Exit Function
 
 PrepareFailed:
-    On Error Resume Next
-    CloseDB
-    On Error GoTo 0
-    MsgBox "Unable to prepare the workbook migration: " & err.Description, _
+    ErrorMessage = err.Description
+    If DatabaseOpened Then CloseMigrationDatabase ErrorMessage
+    MsgBox "Unable to prepare the workbook migration: " & ErrorMessage, _
            vbCritical, "NADABAS"
 End Function
 
@@ -627,7 +649,7 @@ Dim KeyFamilyName As String
 Dim FailureMessage As String
 Dim DraftErrorMessage As String
 Dim FirstDraftError As Range
-Dim ReplacedRows As Long
+Dim ChangedLinks As New Collection
 Dim i As Long
 Dim k As Long
 
@@ -640,20 +662,20 @@ Dim k As Long
        Exit Function
     End If
     Set ProposalSheet = ActiveSheet
-    If Trim(CStr(ProposalSheet.Cells(1, 1).value)) <> _
+    If Trim$(CStr(ProposalSheet.Cells(1, 1).value)) <> _
        "NADABAS KEY-FAMILY MIGRATION" Then
        MsgBox "The active sheet is not a NADABAS key-family migration " & _
               "worksheet.", vbExclamation, "NADABAS"
        Exit Function
     End If
 
-    KeyFamilyName = Trim(CStr(ProposalSheet.Cells(1, 2).value))
+    KeyFamilyName = Trim$(CStr(ProposalSheet.Cells(1, 2).value))
     Set SourceNames = New Collection
     Set ProposalNames = New Collection
     i = 5
-    Do While Trim(CStr(ProposalSheet.Cells(i, 1).value)) <> ""
-       SourceName = Trim(CStr(ProposalSheet.Cells(i, 1).value))
-       ProposalName = Trim(CStr(ProposalSheet.Cells(i, 2).value))
+    Do While Len(Trim$(CStr(ProposalSheet.Cells(i, 1).value))) <> 0
+       SourceName = Trim$(CStr(ProposalSheet.Cells(i, 1).value))
+       ProposalName = Trim$(CStr(ProposalSheet.Cells(i, 2).value))
        If Not WorkbookNameRefersToRange(awb, SourceName) Or _
           Not WorkbookNameRefersToRange(awb, ProposalName) Then
           MsgBox "Source or proposed DB definition was not found on row " & _
@@ -696,22 +718,26 @@ Dim k As Long
     Set DBLinksRange = GetDBLinksRange(awb)
     For i = 1 To SourceNames.count
        For k = 1 To DBLinksRange.Rows.count
-          If StrComp(Trim(CStr(DBLinksRange.Cells(k, 3).value)), _
+          If StrComp(Trim$(CStr(DBLinksRange.Cells(k, 3).value)), _
                      CStr(SourceNames(i)), vbTextCompare) = 0 Then
+             ChangedLinks.Add Array(k, DBLinksRange.Cells(k, 3).Formula)
              DBLinksRange.Cells(k, 3).value = CStr(ProposalNames(i))
-             ReplacedRows = ReplacedRows + 1
           End If
        Next k
     Next i
 
-    If ReplacedRows = 0 Then
+    If ChangedLinks.count = 0 Then
        MsgBox "None of the source DB definitions are referenced by DBLinks.", _
               vbExclamation, "NADABAS"
        Exit Function
     End If
 
     If Not TestDefinitions(awb, True) Then
-       RestoreWorkbookDBLinks DBLinksRange, SourceNames, ProposalNames
+       If Not RestoreWorkbookDBLinks(DBLinksRange, ChangedLinks) Then
+          MsgBox "Validation failed and some DBLinks could not be restored. " & _
+                 "Check DBLinks before saving this workbook.", vbCritical, "NADABAS"
+          Exit Function
+       End If
        ProposalSheet.Activate
        MsgBox "The proposed definitions did not pass validation. DBLinks " & _
               "was restored to the original definitions." & vbCrLf & vbCrLf & _
@@ -726,21 +752,23 @@ Dim k As Long
        ProposalSheet.Cells(i, 3).value = "Applied"
     Next i
     ApplyActiveWorkbookMigration = True
-    MsgBox CStr(ReplacedRows) & " DBLinks row(s) now use the validated " & _
+    MsgBox CStr(ChangedLinks.count) & " DBLinks row(s) now use the validated " & _
            "migration definitions. The original DBDef ranges were retained.", _
            vbInformation, "NADABAS"
     Exit Function
 
 ApplyWorkbookFailed:
     FailureMessage = err.Description
-    On Error Resume Next
-    If ReplacedRows > 0 Then
-       RestoreWorkbookDBLinks DBLinksRange, SourceNames, ProposalNames
+    If ChangedLinks.count > 0 Then
+       If RestoreWorkbookDBLinks(DBLinksRange, ChangedLinks) Then
+          FailureMessage = FailureMessage & vbCrLf & "DBLinks was restored."
+       Else
+          FailureMessage = FailureMessage & vbCrLf & _
+              "Some DBLinks could not be restored. Check DBLinks before saving this workbook."
+       End If
     End If
-    On Error GoTo 0
-    MsgBox "The workbook migration could not be activated. DBLinks was " & _
-           "restored where necessary." & vbCrLf & vbCrLf & FailureMessage, _
-           vbCritical, "NADABAS"
+    MsgBox "The workbook migration could not be activated." & vbCrLf & _
+           FailureMessage, vbCritical, "NADABAS"
 End Function
 
 Private Function ValidateWorkbookMigrationDrafts(awb As Workbook, _
@@ -788,15 +816,15 @@ Dim j As Long
 
        TableCount = 0
        For j = 1 To DefinitionRange.Rows.count
-          MappingType = UCase(Trim(CStr( _
+          MappingType = UCase$(Trim$(CStr( _
                            DefinitionRange.Cells(j, 2).value)))
           If MappingType = "TABLE" Then
              TableCount = TableCount + 1
-             If StrComp(Trim(CStr(DefinitionRange.Cells(j, 1).value)), _
+             If StrComp(Trim$(CStr(DefinitionRange.Cells(j, 1).value)), _
                         KeyFamilyName, vbTextCompare) <> 0 Then
                 ErrorMessage = CStr(ProposalNames(i)) & _
                    " refers to table " & _
-                   Trim(CStr(DefinitionRange.Cells(j, 1).value)) & _
+                   Trim$(CStr(DefinitionRange.Cells(j, 1).value)) & _
                    " instead of " & KeyFamilyName & "."
                 Set FirstErrorCell = DefinitionRange.Cells(j, 1)
                 ProposalSheet.Cells(i + 4, 3).value = "Needs correction"
@@ -813,7 +841,7 @@ Dim j As Long
        End If
 
        For Each field In keyf.TableDefinition
-          If UCase(field.name) = "VALUE" Then Exit For
+          If UCase$(field.name) = "VALUE" Then Exit For
           Occurrences = CountDBDefFieldOccurrences( _
                            DefinitionRange, field.name)
           If Occurrences <> 1 Then
@@ -824,7 +852,7 @@ Dim j As Long
              Exit Function
           End If
           j = FindDBDefFieldRow(DefinitionRange, field.name)
-          If Trim(CStr(DefinitionRange.Cells(j, 2).value)) = "" Then
+          If Len(Trim$(CStr(DefinitionRange.Cells(j, 2).value))) = 0 Then
              ErrorMessage = CStr(ProposalNames(i)) & _
                             " is missing a mapping for dimension " & _
                             field.name & "."
@@ -836,9 +864,9 @@ Dim j As Long
        Next field
 
        For j = 1 To DefinitionRange.Rows.count
-          MappingType = UCase(Trim(CStr( _
+          MappingType = UCase$(Trim$(CStr( _
                            DefinitionRange.Cells(j, 2).value)))
-          FieldName = Trim(CStr(DefinitionRange.Cells(j, 1).value))
+          FieldName = Trim$(CStr(DefinitionRange.Cells(j, 1).value))
           If MappingType <> "TABLE" And _
              IsDatabaseFieldMapping(MappingType) And _
              Not IsCurrentDimension(keyf, FieldName) Then
@@ -862,36 +890,40 @@ Private Function CountDBDefFieldOccurrences(DBDefRange As Range, _
 Dim i As Long
 
     For i = 1 To DBDefRange.Rows.count
-       If UCase(Trim(CStr(DBDefRange.Cells(i, 2).value))) <> "TABLE" And _
-          StrComp(Trim(CStr(DBDefRange.Cells(i, 1).value)), _
+       If UCase$(Trim$(CStr(DBDefRange.Cells(i, 2).value))) <> "TABLE" And _
+          StrComp(Trim$(CStr(DBDefRange.Cells(i, 1).value)), _
                   FieldName, vbTextCompare) = 0 Then
           CountDBDefFieldOccurrences = CountDBDefFieldOccurrences + 1
        End If
     Next i
 End Function
 
-Private Sub RestoreWorkbookDBLinks(DBLinksRange As Range, _
-                                   SourceNames As Collection, _
-                                   ProposalNames As Collection)
-Dim i As Long
-Dim k As Long
-
-    For i = 1 To SourceNames.count
-       For k = 1 To DBLinksRange.Rows.count
-          If StrComp(Trim(CStr(DBLinksRange.Cells(k, 3).value)), _
-                     CStr(ProposalNames(i)), vbTextCompare) = 0 Then
-             DBLinksRange.Cells(k, 3).value = CStr(SourceNames(i))
-          End If
-       Next k
+Private Function RestoreWorkbookDBLinks(ByVal DBLinksRange As Range, ByVal ChangedLinks As Collection) As Boolean
+    Dim i As Long
+    RestoreWorkbookDBLinks = True
+    ' Restore only the cells edited in this attempt, including any original formulas.
+    For i = ChangedLinks.count To 1 Step -1
+        If Not RestoreOneLink(DBLinksRange, ChangedLinks(i)) Then RestoreWorkbookDBLinks = False
     Next i
-End Sub
+End Function
+
+Private Function RestoreOneLink(ByVal DBLinksRange As Range, ByVal previous As Variant) As Boolean
+    On Error GoTo RestoreFailed
+    With DBLinksRange.Cells(previous(0), 3)
+        If .Formula <> previous(1) Then .Formula = previous(1)
+        RestoreOneLink = (.Formula = previous(1))
+    End With
+    Exit Function
+RestoreFailed:
+    RestoreOneLink = False
+End Function
 
 Private Function CountMissingDimensions(SourceRange As Range, _
                                         keyf As clsKeyName) As Long
 Dim field As clsFieldNames
 
     For Each field In keyf.TableDefinition
-       If UCase(field.name) = "VALUE" Then Exit For
+       If UCase$(field.name) = "VALUE" Then Exit For
        If FindDBDefFieldRow(SourceRange, field.name) = 0 Then
           CountMissingDimensions = CountMissingDimensions + 1
        End If
@@ -908,11 +940,11 @@ Dim i As Long
 
     NextRow = SourceRowCount + 1
     For Each field In keyf.TableDefinition
-       If UCase(field.name) = "VALUE" Then Exit For
+       If UCase$(field.name) = "VALUE" Then Exit For
        i = FindDBDefFieldRow(ProposalRange, field.name)
        If i = 0 Then
           ProposalRange.Cells(NextRow, 1).value = field.name
-          If field.Classification <> "" And ProposalRange.Columns.count >= 3 Then
+          If Len(field.Classification) <> 0 And ProposalRange.Columns.count >= 3 Then
              ProposalRange.Cells(NextRow, 3).value = field.Classification
           End If
           ProposalRange.Rows(NextRow).Interior.Color = RGB(255, 242, 204)
@@ -923,10 +955,10 @@ Dim i As Long
     Next field
 
     For i = 1 To SourceRowCount
-       MappingType = UCase(Trim(CStr(ProposalRange.Cells(i, 2).value)))
+       MappingType = UCase$(Trim$(CStr(ProposalRange.Cells(i, 2).value)))
        If MappingType <> "TABLE" And IsDatabaseFieldMapping(MappingType) Then
           If Not IsCurrentDimension(keyf, _
-                    Trim(CStr(ProposalRange.Cells(i, 1).value))) Then
+                    Trim$(CStr(ProposalRange.Cells(i, 1).value))) Then
              ProposalRange.Rows(i).Interior.Color = RGB(255, 199, 206)
           End If
        End If
@@ -943,8 +975,8 @@ Private Function FindDBDefFieldRow(DBDefRange As Range, _
 Dim i As Long
 
     For i = 1 To DBDefRange.Rows.count
-       If UCase(Trim(CStr(DBDefRange.Cells(i, 2).value))) <> "TABLE" And _
-          StrComp(Trim(CStr(DBDefRange.Cells(i, 1).value)), _
+       If UCase$(Trim$(CStr(DBDefRange.Cells(i, 2).value))) <> "TABLE" And _
+          StrComp(Trim$(CStr(DBDefRange.Cells(i, 1).value)), _
                   FieldName, vbTextCompare) = 0 Then
           FindDBDefFieldRow = i
           Exit Function
@@ -957,7 +989,7 @@ Private Function IsCurrentDimension(keyf As clsKeyName, _
 Dim field As clsFieldNames
 
     For Each field In keyf.TableDefinition
-       If UCase(field.name) = "VALUE" Then Exit For
+       If UCase$(field.name) = "VALUE" Then Exit For
        If StrComp(field.name, FieldName, vbTextCompare) = 0 Then
           IsCurrentDimension = True
           Exit Function
@@ -967,15 +999,15 @@ End Function
 
 Private Function IsDatabaseFieldMapping(MappingType As String) As Boolean
     IsDatabaseFieldMapping = _
-       (Left(MappingType, 5) = "ROWID" Or _
-        Left(MappingType, 6) = "LROWID" Or _
-        Left(MappingType, 5) = "COLID" Or _
-        Left(MappingType, 6) = "TCOLID" Or _
-        Left(MappingType, 8) = "CONSTANT" Or _
-        Left(MappingType, 5) = "WHERE" Or _
+       (Left$(MappingType, 5) = "ROWID" Or _
+        Left$(MappingType, 6) = "LROWID" Or _
+        Left$(MappingType, 5) = "COLID" Or _
+        Left$(MappingType, 6) = "TCOLID" Or _
+        Left$(MappingType, 8) = "CONSTANT" Or _
+        Left$(MappingType, 5) = "WHERE" Or _
         MappingType = "SUM" Or MappingType = "AVG" Or _
-        MappingType = "IGNORE" Or Left(MappingType, 1) = "#" Or _
-        Left(MappingType, 1) = "%")
+        MappingType = "IGNORE" Or Left$(MappingType, 1) = "#" Or _
+        Left$(MappingType, 1) = "%")
 End Function
 
 Private Function UniqueMigrationSheetName(awb As Workbook) As String
@@ -1010,18 +1042,18 @@ Dim i As Long
 
     BaseName = "NDBMig_"
     For i = 1 To Len(SourceName)
-       Character = Mid(SourceName, i, 1)
+       Character = Mid$(SourceName, i, 1)
        If Character Like "[A-Za-z0-9_]" Then
           BaseName = BaseName & Character
        Else
           BaseName = BaseName & "_"
        End If
     Next i
-    BaseName = Left(BaseName, 220)
+    BaseName = Left$(BaseName, 220)
     Candidate = BaseName
     Do While WorkbookNameExists(awb, Candidate)
        Suffix = Suffix + 1
-       Candidate = Left(BaseName, 210) & "_" & CStr(Suffix)
+       Candidate = Left$(BaseName, 210) & "_" & CStr(Suffix)
     Loop
     UniqueMigrationDefinitionName = Candidate
 End Function
@@ -1056,15 +1088,15 @@ Dim ErrorMessage As String
 
     Set awb = ActiveWorkbook
     OldDimensionName = SelectedDimensionName
-    If OldDimensionName = "" Then
-       OldDimensionName = Trim(InputBox( _
+    If Len(OldDimensionName) = 0 Then
+       OldDimensionName = Trim$(InputBox( _
           "Existing dimension name:", "Preview dimension rename"))
     End If
-    If OldDimensionName = "" Then Exit Sub
+    If Len(OldDimensionName) = 0 Then Exit Sub
 
-    NewDimensionName = Trim(InputBox( _
+    NewDimensionName = Trim$(InputBox( _
        "Proposed new dimension name:", "Preview dimension rename"))
-    If NewDimensionName = "" Then Exit Sub
+    If Len(NewDimensionName) = 0 Then Exit Sub
 
     If Not RenameDimensionInWorkbookDefinitions(awb, KeyFamilyName, _
               OldDimensionName, NewDimensionName, False, _
@@ -1083,12 +1115,12 @@ Dim NewLength As String
 Dim Definitions As Collection
 Dim ErrorMessage As String
 
-    NewDimensionName = Trim(InputBox( _
+    NewDimensionName = Trim$(InputBox( _
        "New dimension name:", "Preview add dimension"))
-    If NewDimensionName = "" Then Exit Sub
-    NewLength = Trim(InputBox( _
+    If Len(NewDimensionName) = 0 Then Exit Sub
+    NewLength = Trim$(InputBox( _
        "Dimension length:", "Preview add dimension"))
-    If NewLength = "" Then Exit Sub
+    If Len(NewLength) = 0 Then Exit Sub
     If Not IsInteger(NewLength) Or CLng(NewLength) < 1 Then
        MsgBox "Dimension length must be a positive integer.", _
               vbExclamation, "NADABAS"
@@ -1097,7 +1129,7 @@ Dim ErrorMessage As String
 
     Set Definitions = GetKeyFamilyDBDefinitionNames( _
                          ActiveWorkbook, KeyFamilyName, ErrorMessage)
-    If ErrorMessage <> "" Then
+    If Len(ErrorMessage) <> 0 Then
        MsgBox ErrorMessage, vbExclamation, "NADABAS"
        Exit Sub
     End If
@@ -1110,7 +1142,7 @@ Private Sub PreviewDimensionRemove(KeyFamilyName As String, _
 Dim Definitions As Collection
 Dim ErrorMessage As String
 
-    If SelectedDimensionName = "" Then
+    If Len(SelectedDimensionName) = 0 Then
        MsgBox "Select the dimension to remove first.", _
               vbExclamation, "NADABAS"
        Exit Sub
@@ -1118,7 +1150,7 @@ Dim ErrorMessage As String
 
     Set Definitions = GetKeyFamilyDBDefinitionNames( _
                          ActiveWorkbook, KeyFamilyName, ErrorMessage)
-    If ErrorMessage <> "" Then
+    If Len(ErrorMessage) <> 0 Then
        MsgBox ErrorMessage, vbExclamation, "NADABAS"
        Exit Sub
     End If
@@ -1165,8 +1197,8 @@ Dim k As Long
     End If
 
     For k = 1 To DBLinksRange.Rows.count
-       DBDefName = Trim(CStr(DBLinksRange.Cells(k, 3).value))
-       If DBDefName <> "" Then
+       DBDefName = Trim$(CStr(DBLinksRange.Cells(k, 3).value))
+       If Len(DBDefName) <> 0 Then
           Set DBDefRange = Nothing
           On Error Resume Next
           Set DBDefRange = awb.Names(DBDefName).RefersToRange
@@ -1202,7 +1234,7 @@ Dim DBDefRange As Range
     ChangedDefinitions = 0
     ErrorMessage = ""
 
-    If Trim(OldDimensionName) = "" Or Trim(NewDimensionName) = "" Then
+    If Len(Trim$(OldDimensionName)) = 0 Or Len(Trim$(NewDimensionName)) = 0 Then
        ErrorMessage = "Both the old and new dimension names are required."
        Exit Function
     End If
@@ -1212,7 +1244,7 @@ Dim DBDefRange As Range
     End If
 
     Set DefinitionNames = GetKeyFamilyDBDefinitionNames(awb, KeyFamilyName, ErrorMessage)
-    If ErrorMessage <> "" Then Exit Function
+    If Len(ErrorMessage) <> 0 Then Exit Function
 
     ' Validate every definition first. This prevents a partial workbook update.
     For Each DBDefName In DefinitionNames
@@ -1244,10 +1276,10 @@ Dim DefinitionType As String
     If DBDefRange.Columns.count < 2 Then Exit Function
 
     For i = 1 To DBDefRange.Rows.count
-       DefinitionType = Trim(UCase(CStr(DBDefRange.Cells(i, 2).value)))
+       DefinitionType = Trim$(UCase$(CStr(DBDefRange.Cells(i, 2).value)))
        If DefinitionType = "TABLE" Then
           DBDefinitionUsesKeyFamily = _
-             (StrComp(Trim(CStr(DBDefRange.Cells(i, 1).value)), _
+             (StrComp(Trim$(CStr(DBDefRange.Cells(i, 1).value)), _
                       KeyFamilyName, vbTextCompare) = 0)
           Exit Function
        End If
@@ -1266,7 +1298,7 @@ Dim OldCount As Long
     ErrorMessage = ""
 
     For i = 1 To DBDefRange.Rows.count
-       FieldName = Trim(CStr(DBDefRange.Cells(i, 1).value))
+       FieldName = Trim$(CStr(DBDefRange.Cells(i, 1).value))
        If StrComp(FieldName, OldDimensionName, vbTextCompare) = 0 Then
           OldCount = OldCount + 1
        End If
@@ -1294,7 +1326,7 @@ Private Sub ApplyDimensionRename(DBDefRange As Range, _
 Dim i As Long
 
     For i = 1 To DBDefRange.Rows.count
-       If StrComp(Trim(CStr(DBDefRange.Cells(i, 1).value)), _
+       If StrComp(Trim$(CStr(DBDefRange.Cells(i, 1).value)), _
                   OldDimensionName, vbTextCompare) = 0 Then
           ' Only the database field name changes. The semantic mapping in the
           ' remaining DBDef columns (ROWID, COLID, CONSTANT, etc.) is preserved.
@@ -1306,6 +1338,6 @@ End Sub
 
 Private Sub AddUniqueText(Items As Collection, value As String)
     On Error Resume Next
-    Items.Add value, UCase(value)
+    Items.Add value, UCase$(value)
     On Error GoTo 0
 End Sub

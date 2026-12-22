@@ -123,7 +123,7 @@ RULES = (
         "warning",
         "Opens a file or URL through the operating-system shell.",
         re.compile(
-            r"^(?!\s*(?:(?:Private|Public)\s+)?Declare\b).*\bShellExecute(?:A|W)?\b",
+            r"^(?!\s*(?:(?:Private|Public)\s+)?Declare\b).*\bShellExecute[AW]?\b",
             re.IGNORECASE,
         ),
     ),
@@ -214,6 +214,16 @@ RULES = (
 )
 
 
+def _is_rem_comment(line: str, index: int) -> bool:
+    if line[index : index + 3].casefold() != "rem":
+        return False
+    previous = line[:index].rstrip()
+    following = line[index + 3 : index + 4]
+    return (not previous or previous.endswith(":")) and (
+        not following or following.isspace()
+    )
+
+
 def strip_vba_comment(line: str) -> str:
     """Remove a VBA apostrophe or ``Rem`` comment while preserving strings."""
 
@@ -221,13 +231,8 @@ def strip_vba_comment(line: str) -> str:
     in_string = False
     index = 0
     while index < len(line):
-        if not in_string and line[index : index + 3].casefold() == "rem":
-            previous = "".join(result).rstrip()
-            next_char = line[index + 3 : index + 4]
-            if (not previous or previous.endswith(":")) and (
-                not next_char or next_char.isspace()
-            ):
-                break
+        if not in_string and _is_rem_comment(line, index):
+            break
         char = line[index]
         if char == '"':
             result.append(char)
@@ -413,6 +418,14 @@ def _password_lines(lines: Sequence[str]) -> set[int]:
     return findings
 
 
+def _matches_rule(rule: Rule, context: set[str], code: str, masked_code: str) -> bool:
+    if rule.required_context and rule.required_context not in context:
+        return False
+    return (
+        rule.pattern.search(code if rule.inspect_strings else masked_code) is not None
+    )
+
+
 def scan_text(
     path: str | Path,
     text: str,
@@ -445,10 +458,7 @@ def scan_text(
         if not code.strip():
             continue
         for rule in rules:
-            if rule.required_context and rule.required_context not in context:
-                continue
-            scan_target = code if rule.inspect_strings else masked_code
-            if not rule.pattern.search(scan_target):
+            if not _matches_rule(rule, context, code, masked_code):
                 continue
             approval = _approval_for(display_path, rule.rule_id, code, approvals)
             findings.append(
@@ -517,47 +527,50 @@ def load_approvals(path: Path | None) -> tuple[Approval, ...]:
     if not isinstance(raw_approvals, list):
         raise ValueError("Approval file must contain an 'approvals' list.")
 
-    approvals: list[Approval] = []
-    valid_rule_ids = {rule.rule_id for rule in RULES}
-    for index, item in enumerate(raw_approvals, start=1):
-        if not isinstance(item, dict):
-            raise ValueError(f"Approval {index} must be an object.")
-        try:
-            raw_path = item["path"]
-            raw_rule_id = item["rule_id"]
-            raw_line_regex = item["line_regex"]
-            raw_reason = item["reason"]
-        except KeyError as exc:
-            raise ValueError(f"Approval {index} is missing {exc.args[0]!r}.") from exc
-        if not all(
-            isinstance(value, str)
-            for value in (raw_path, raw_rule_id, raw_line_regex, raw_reason)
-        ):
-            raise ValueError(f"Approval {index} fields must all be strings.")
-        path_glob = raw_path.replace("\\", "/").strip()
-        rule_id = raw_rule_id.strip()
-        line_regex = raw_line_regex
-        reason = raw_reason.strip()
-        if not path_glob or any(character in path_glob for character in "*?[]"):
-            raise ValueError(
-                f"Approval {index} path must name one exact file without wildcards."
-            )
-        if path_glob.startswith("/") or re.match(r"^[A-Za-z]:/", path_glob):
-            raise ValueError(f"Approval {index} path must be repository-relative.")
-        if ".." in Path(path_glob).parts:
-            raise ValueError(f"Approval {index} path must not contain '..'.")
-        if Path(path_glob).suffix.lower() not in VBA_EXTENSIONS:
-            raise ValueError(f"Approval {index} path must name a VBA source file.")
-        if rule_id not in valid_rule_ids:
-            raise ValueError(f"Approval {index} uses unknown rule_id {rule_id!r}.")
-        if not reason:
-            raise ValueError(f"Approval {index} must include a non-empty reason.")
-        try:
-            compiled = re.compile(line_regex, re.IGNORECASE)
-        except re.error as exc:
-            raise ValueError(f"Approval {index} has invalid line_regex: {exc}") from exc
-        approvals.append(Approval(path_glob, rule_id, compiled, reason))
-    return tuple(approvals)
+    return tuple(
+        _parse_approval(index, item)
+        for index, item in enumerate(raw_approvals, start=1)
+    )
+
+
+def _parse_approval(index: int, item: object) -> Approval:
+    if not isinstance(item, dict):
+        raise ValueError(f"Approval {index} must be an object.")
+    try:
+        raw_path = item["path"]
+        raw_rule_id = item["rule_id"]
+        raw_line_regex = item["line_regex"]
+        raw_reason = item["reason"]
+    except KeyError as exc:
+        raise ValueError(f"Approval {index} is missing {exc.args[0]!r}.") from exc
+    if not all(
+        isinstance(value, str)
+        for value in (raw_path, raw_rule_id, raw_line_regex, raw_reason)
+    ):
+        raise ValueError(f"Approval {index} fields must all be strings.")
+    path_glob = raw_path.replace("\\", "/").strip()
+    rule_id = raw_rule_id.strip()
+    line_regex = raw_line_regex
+    reason = raw_reason.strip()
+    if not path_glob or any(character in path_glob for character in "*?[]"):
+        raise ValueError(
+            f"Approval {index} path must name one exact file without wildcards."
+        )
+    if path_glob.startswith("/") or re.match(r"^[A-Za-z]:/", path_glob):
+        raise ValueError(f"Approval {index} path must be repository-relative.")
+    if ".." in Path(path_glob).parts:
+        raise ValueError(f"Approval {index} path must not contain '..'.")
+    if Path(path_glob).suffix.lower() not in VBA_EXTENSIONS:
+        raise ValueError(f"Approval {index} path must name a VBA source file.")
+    if rule_id not in {rule.rule_id for rule in RULES}:
+        raise ValueError(f"Approval {index} uses unknown rule_id {rule_id!r}.")
+    if not reason:
+        raise ValueError(f"Approval {index} must include a non-empty reason.")
+    try:
+        compiled = re.compile(line_regex, re.IGNORECASE)
+    except re.error as exc:
+        raise ValueError(f"Approval {index} has invalid line_regex: {exc}") from exc
+    return Approval(path_glob, rule_id, compiled, reason)
 
 
 def _summary(findings: Iterable[Finding]) -> dict[str, int]:
@@ -645,7 +658,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         approvals = load_approvals(args.approvals)
         findings, scanned_files = scan_tree(args.root, approvals=approvals)
-    except (OSError, UnicodeError, ValueError) as exc:
+    except (OSError, ValueError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 2
 

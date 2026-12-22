@@ -46,7 +46,7 @@ Dim n As Long
         lbSheets.Column(2, n) = Di.DGroup
         lbSheets.Column(3, n) = Di.Workbook
 
-        If fsFileExists(Di.path & "\" & Di.name) Then
+        If FsFileExists(Di.path & "\" & Di.name) Then
           lbSheets.Column(4, n) = Di.path
         Else
           lbSheets.Column(4, n) = Me.lblNotFound.Caption & " " & Di.path

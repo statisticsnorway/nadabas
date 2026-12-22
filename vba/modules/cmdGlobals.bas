@@ -29,14 +29,14 @@ Dim gv As clsGlobalVar
 
 
    FillDBGlobals = False
-   If setDBGlobalsRange(awb) = False Then Exit Function
+   If Not SetDBGlobalsRange(awb) Then Exit Function
    If DBGlobalsRange.Columns.count <> 2 Then Exit Function
 
    CurrentDB.LoadGlobals
 
    For k = 1 To DBGlobalsRange.Rows.count
-       name = Trim(DBGlobalsRange.Cells(k, 1).value)
-       If name = "" Then Exit For
+       name = Trim$(DBGlobalsRange.Cells(k, 1).value)
+       If Len(name) = 0 Then Exit For
        value = ""
        Set gv = CurrentDB.GetDBGlobal(name)
        If Not gv Is Nothing Then

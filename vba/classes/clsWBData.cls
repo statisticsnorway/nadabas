@@ -79,7 +79,7 @@ Public Sub GetDataFromWbInfo(WBinfo As clsWorkBookInfo)
     End If
     ReadOnly = Not TestPermissionForUser(WBinfo.WorkbookName)
         If Not ReadOnly Then
-        FileIsReadOnly = fsFileIsReadOnly(WBName)
+        FileIsReadOnly = FsFileIsReadOnly(WBName)
         ReadOnly = FileIsReadOnly
     End If
     If WBinfo.Isdirty = 1 Then

@@ -100,7 +100,7 @@ Dim DiCl As clsDimClass
     dlgSelectClassification.Show vbModal
     classname = dlgSelectClassification.classname
     Unload dlgSelectClassification
-    If classname = "" Then Exit Sub
+    If Len(classname) = 0 Then Exit Sub
 
     txtClassName.Text = classname
 
@@ -121,14 +121,14 @@ Dim DiCl As clsDimClass
     CurrentDB.LoadDimensionClass
     CloseDB
 
-    fillClassValues
+    FillClassValues
 
     TestClassLen CurrentDB.Classifications(classname)
 
 End Sub
 
 
-Private Sub fillClassValues()
+Private Sub FillClassValues()
 '
 '
 '
@@ -143,7 +143,7 @@ Dim s As String
    lbClassValues.Width = lblAlign3.Width
    lbClassValues.Clear
 
-   If txtClassName.Text = "" Then Exit Sub
+   If Len(txtClassName.Text) = 0 Then Exit Sub
    Set CurrentClass = CurrentDB.GetClassification(txtClassName.Text)
    If CurrentClass Is Nothing Then Exit Sub
    For Each CItem In CurrentClass.Items
@@ -197,7 +197,7 @@ Dim clen As Long
         ssql = "Select Distinct " & CurrentDimension & " from " & CStr(v)
         If CreateCursor(ssql) Then
            CursorMoveFirst
-           Do While CursorEoF = False
+           Do While Not CursorEoF
               code = GetColumnbyNum(0)
               AddCodeSorted codes, code
               clen = Len(code)
@@ -262,7 +262,7 @@ Dim CItem As clsClassItem
         ssql = "Select Distinct " & CurrentDimension & " from " & CStr(v)
         If CreateCursor(ssql) Then
            CursorMoveFirst
-           Do While CursorEoF = False
+           Do While Not CursorEoF
               code = GetColumnbyNum(0)
               Set CItem = CurrentClass.GetClassItem(code)
                If CItem Is Nothing Then
@@ -315,7 +315,7 @@ Dim DCItem As clsDimClass
            NoClassValues
         Else
            txtClassName.Text = DCItem.classname
-           fillClassValues
+           FillClassValues
         End If
     End If
 End Sub
@@ -328,10 +328,10 @@ Dim KeyOld As String
 Dim v As Variant
         For Each v In codes
             KeyOld = v
-            If UCase(KeyNew) = UCase(KeyOld) Then
+            If UCase$(KeyNew) = UCase$(KeyOld) Then
                Exit Sub
             End If
-            If UCase(KeyNew) < UCase(KeyOld) Then
+            If UCase$(KeyNew) < UCase$(KeyOld) Then
                 codes.Add KeyNew, KeyNew, KeyOld
                 Exit Sub
             End If
