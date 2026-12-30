@@ -34,9 +34,9 @@ class VbaVersionUpdateTests(unittest.TestCase):
             REPOSITORY_ROOT / "vba" / "modules" / "DbCreateTables.bas"
         ).read_text(encoding="utf-8-sig")
 
-    def test_release_source_is_version_6_02_016_without_test_override(self):
+    def test_release_source_is_version_6_02_017_without_test_override(self):
         self.assertIn(
-            'Private Const CURRENT_VERSION As String = "6.02.016"',
+            'Private Const CURRENT_VERSION As String = "6.02.017"',
             self.update_source,
         )
         self.assertIn(
