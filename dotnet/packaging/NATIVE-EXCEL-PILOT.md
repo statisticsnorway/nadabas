@@ -7,6 +7,35 @@ out-of-process updater uses .NET Framework 4.8. Setup uses Inno Setup for
 installation and removal and calls the .NET application to prepare the
 verified active file.
 
+## Local changes awaiting a new signed pilot
+
+The signed 6.02.014 and 6.02.015 workbooks and Setup 6.2.14.6 remain
+unchanged. Their public release check can report a network error on a
+successful response containing a tag such as `V.6.02.013`. Do not use that
+ribbon check to test the prerelease in these builds.
+
+For the next workbook include both `InterfaceVersionUpdate.bas` and
+`NativeUpdate.bas` and update the Office UI resources. The direct Excel
+installation skips the legacy weekly request. A manual ribbon click checks
+the publisher of the installed helper, then starts the same `check` command
+as the Start menu shortcut. A failed handoff must never switch to the public
+feed. An unmanaged workbook still checks the public Latest tag and accepts
+both `V.` and `v` prefixes. The existing XLL command remains available to
+older managed sessions.
+
+The new helper asks before retrying a previously failed activation. A
+declined retry, a failed verification or a restore must preserve the block.
+Only an explicit retry of that exact release can replace the block with a
+verified pending update. Automatic checks do not retry it.
+
+Before signing, assign fresh workbook and Setup versions and approve the
+new signed files. The existing pilot feed is pinned to 6.02.015. Do not
+replace its assets or distribute a rebuilt 6.2.14.6. Run
+`python tools/test_native_update_windows.py <signed-helper> <unsigned-helper>`
+in a test profile with existing VBA project access. This uses an unsaved
+workbook and records the launch decision without running the helper. Test
+the actual ribbon command and restart separately in x86 and x64 Excel.
+
 ## Pilot checklist
 
 1. Save work and close Excel. Run the signed Setup as the normal Windows

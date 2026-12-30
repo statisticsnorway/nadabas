@@ -36,8 +36,20 @@ internal static class Program
                 return 0;
             }
             if (command == "automatic" && !AutomaticEnabled()) return 0;
-            var result = FrameworkWorkbookUpdates.Download(root, NativeBaseline, interactive,
-                CancellationToken.None, HttpHandler, (path, _) => VerifyPublisher(path)).GetAwaiter().GetResult();
+            FrameworkDownloadStatus Download(string? retry = null) =>
+                FrameworkWorkbookUpdates.Download(root, NativeBaseline, interactive,
+                    CancellationToken.None, HttpHandler, (path, _) => VerifyPublisher(path), retry).GetAwaiter().GetResult();
+            var result = Download();
+            if (interactive && result.Status == "blocked" && result.Version == WorkbookPilotApproval.Version &&
+                FrameworkWorkbookUpdates.MayActivate(result.Version))
+            {
+                var choice = MessageBox.Show(
+                    "NADABAS " + result.Version + " did not start successfully last time. " +
+                    "Download and verify it again? You can use Restore NADABAS in the Start menu if needed.",
+                    "NADABAS", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2);
+                if (choice != DialogResult.Yes) return 0;
+                result = Download(result.Version);
+            }
             if (result.Status != "ready")
             {
                 if (interactive) Message(result.Status switch

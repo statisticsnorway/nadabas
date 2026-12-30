@@ -40,7 +40,8 @@ namespace Nadabas.ExcelStartup
 #endif
 
         internal static async Task<FrameworkDownloadStatus> Download(string root, string baseline, bool manual,
-            CancellationToken token, Func<HttpMessageHandler> handler, Action<string, CancellationToken> verifyPublisher)
+            CancellationToken token, Func<HttpMessageHandler> handler, Action<string, CancellationToken> verifyPublisher,
+            string? retryVersion = null)
         {
             var policy = UpdatePolicy.Read();
             if (!policy.Enabled || (!manual && !policy.Automatic)) return new() { Status = "disabled" };
@@ -48,6 +49,8 @@ namespace Nadabas.ExcelStartup
             var store = new WorkbookPilotStore(root, baseline, keys);
             var state = store.Status();
             if (state.paused) return new() { Status = "paused" };
+            if (retryVersion != null && (!manual || retryVersion != state.blocked || state.pending != ""))
+                return new() { Status = "blocked" };
             if (state.pending != "" && MayActivate(state.pending)) return new() { Status = "ready", Version = state.pending };
             var check = WorkbookPilotStore.Plain(Path.Combine(store.Cache, "last-check"));
             FileStream gate;
@@ -77,20 +80,25 @@ namespace Nadabas.ExcelStartup
                     var receipt = await ReleaseTransport.ReadBounded(http, new Uri(WorkbookRelease.DirectoryUrl + WorkbookRelease.Receipt), 1024, deadline.Token).ConfigureAwait(false);
                     failure = "release-invalid";
                     var release = WorkbookRelease.Read(receipt, keys);
-                    if (release.Version == state.blocked) return new() { Status = "blocked", Version = release.Version };
+                    if (release.Version == state.blocked && retryVersion == null)
+                        return new() { Status = "blocked", Version = release.Version };
+                    if (retryVersion != null && retryVersion != release.Version) return new() { Status = "blocked" };
                     if (Version.Parse(release.Version) <= Version.Parse(state.active) || !MayActivate(release.Version))
                         return new() { Status = "up-to-date" };
                     failure = "workbook-download";
                     var bytes = await ReleaseTransport.ReadBounded(http, new Uri(WorkbookRelease.DirectoryUrl + "NADABAS.xlam"), release.Length, deadline.Token).ConfigureAwait(false);
                     failure = "local-failed";
                     UpdatePolicy.Read().RequireAllowed(manual, release.Version);
-                    store.Stage(receipt, bytes, path =>
+                    store.StageChecked(receipt, bytes, path =>
                     {
                         failure = "publisher-failed";
                         verifyPublisher(path, deadline.Token);
                         failure = "local-failed";
-                    });
-                    var pending = store.Status().pending;
+                    }, retryVersion);
+                    var after = store.Status();
+                    if (after.paused) return new() { Status = "paused" };
+                    if (after.blocked == release.Version) return new() { Status = "blocked", Version = release.Version };
+                    var pending = after.pending;
                     return pending == "" ? new() { Status = "up-to-date" } : new() { Status = "ready", Version = pending };
                 }
                 catch (Exception) when (!token.IsCancellationRequested)

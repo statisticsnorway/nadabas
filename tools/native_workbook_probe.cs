@@ -71,13 +71,14 @@ internal static class NativeWorkbookProbe
         var download = assembly.GetType("Nadabas.ExcelStartup.FrameworkWorkbookUpdates", true).GetMethod("Download", Static);
         Func<HttpMessageHandler> client = () => feed;
         Action<string, CancellationToken> publisher = (path, token) => verify(path);
-        Func<string> automatic = () =>
+        Func<bool, string, string> check = (manual, retry) =>
         {
-            var task = (Task)download.Invoke(null, new object[] { root, "6.02.014", false, CancellationToken.None, client, publisher });
+            var task = (Task)download.Invoke(null, new object[] { root, "6.02.014", manual, CancellationToken.None, client, publisher, retry });
             task.GetAwaiter().GetResult();
             var result = task.GetType().GetProperty("Result").GetValue(task, null);
             return (string)result.GetType().GetProperty("Status", Instance).GetValue(result, null);
         };
+        Func<string> automatic = () => check(false, null);
         if (automatic() != "ready" || automatic() != "ready" || feed.Requests != 2)
             throw new Exception("Automatic signed update did not stage exactly once.");
         require(baseline);
@@ -109,6 +110,27 @@ internal static class NativeWorkbookProbe
         require(baseline);
         if (File.ReadAllText(Path.Combine(cache, "state")) != "6.02.014|||||1")
             throw new Exception("Restore did not pause updates.");
-        Console.WriteLine("Verified signed staging, tamper rejection, open and racing Excel, interrupted commit, update, repair, restore and pause.");
+        const string blocked = "6.02.014||||6.02.015|0";
+        var state = Path.Combine(cache, "state");
+        File.WriteAllText(state, blocked);
+        File.Delete(Path.Combine(cache, "last-check"));
+        feed = new PilotFeed(receipt, bytes);
+        if (automatic() != "blocked" || feed.Requests != 1 || check(false, "6.02.015") != "blocked")
+            throw new Exception("Automatic check retried a blocked version.");
+        feed = new PilotFeed(receipt, bytes);
+        if (check(true, null) != "blocked" || feed.Requests != 1 || File.ReadAllText(state) != blocked)
+            throw new Exception("Manual check bypassed the confirmation.");
+        feed = new PilotFeed(receipt, altered);
+        if (check(true, "6.02.015") == "ready" || File.ReadAllText(state) != blocked)
+            throw new Exception("Damaged download cleared the block.");
+        feed = new PilotFeed(receipt, bytes);
+        if (check(true, "6.02.015") != "ready" || feed.Requests != 2)
+            throw new Exception("Verified retry failed.");
+        require(baseline);
+        apply("Update", idle);
+        require(bytes);
+        apply("Restore", idle);
+        require(baseline);
+        Console.WriteLine("Verified signed staging, tamper rejection, session races, recovery, pause and explicit retry.");
     }
 }

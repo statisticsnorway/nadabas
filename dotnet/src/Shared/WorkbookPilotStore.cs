@@ -97,7 +97,10 @@ internal sealed partial class WorkbookPilotStore
         return memory.ToArray();
     }
 
-    internal void Stage(byte[] receipt, byte[] bytes, Action<string> verifyPublisher)
+    internal void Stage(byte[] receipt, byte[] bytes, Action<string> verifyPublisher) =>
+        StageChecked(receipt, bytes, verifyPublisher, null);
+
+    internal void StageChecked(byte[] receipt, byte[] bytes, Action<string> verifyPublisher, string? retryVersion)
     {
         var release = WorkbookRelease.Read(receipt, keys);
         release.Verify(bytes);
@@ -112,13 +115,21 @@ internal sealed partial class WorkbookPilotStore
             File.WriteAllBytes(record, receipt);
             using var gate = Gate();
             var s = Read();
-            if (s.Paused || s.Trial != "" || s.Blocked == release.Version ||
+            if (s.Paused || s.Trial != "" ||
                 Version.Parse(release.Version) <= Version.Parse(s.Pending == "" ? s.Active : s.Pending)) return;
+            if (retryVersion != null)
+            {
+                if (s.Pending != "" || s.Blocked != retryVersion || release.Version != retryVersion)
+                    throw new IOException("The blocked update changed.");
+            }
+            else if (s.Blocked == release.Version) return;
             var slot = Slot(release.Version);
             if (!Directory.Exists(slot)) Directory.Move(temporary, slot);
             // Reuse an orphan from an interrupted stage only after re-verifying its bytes.
             using var existing = VerifySlot(release.Version, out var verified);
             if (verified.Hash != release.Hash) throw new IOException("Published workbook version changed.");
+            // Commit consent and the verified replacement together, never unblock on failure.
+            if (retryVersion != null) s.Blocked = "";
             s.Pending = release.Version;
             Write(s);
         }

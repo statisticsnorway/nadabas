@@ -136,6 +136,7 @@ class VbaWorkbookMessageTests(unittest.TestCase):
                 "M215C",
                 "M216",
                 "ManagedUpdateUnavailable",
+                "NativeUpdateUnavailable",
                 "DimensionLengthInvalid",
                 "ExchangePreferenceError",
                 "FilePassFor",

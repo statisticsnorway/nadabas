@@ -45,6 +45,34 @@ public sealed class WorkbookPilotTests : IDisposable
     }
 
     [Fact]
+    public void ManualRetryMustVerifyTheExactBlockedReleaseBeforeChangingState()
+    {
+        Stage();
+        var trial = store.Begin(_ => true);
+        trial.session.Dispose();
+        store.Failed(Update);
+        var proof = WorkbookRelease.Sign(Update, Bytes, signingKey);
+        Assert.Throws<IOException>(() => store.StageChecked(proof, [9], _ => { }, Update));
+        Assert.Throws<IOException>(() => store.StageChecked(proof, Bytes, _ => throw new IOException(), Update));
+        Assert.Throws<IOException>(() => store.StageChecked(proof, Bytes, _ => { }, "6.02.016"));
+        Assert.Equal((Baseline, "", Update, false), store.Status());
+        store.StageChecked(proof, Bytes, _ => { }, Update);
+        Assert.Equal((Baseline, Update, "", false), store.Status());
+    }
+
+    [Fact]
+    public void RestoreDuringRetryRetainsBothPauseAndBlock()
+    {
+        Stage();
+        var trial = store.Begin(_ => true);
+        trial.session.Dispose();
+        store.Failed(Update);
+        var proof = WorkbookRelease.Sign(Update, Bytes, signingKey);
+        store.StageChecked(proof, Bytes, _ => store.Restore(), Update);
+        Assert.Equal((Baseline, "", Update, true), store.Status());
+    }
+
+    [Fact]
     public void PolicyAndOtherSessionsDeferActivation()
     {
         Stage();

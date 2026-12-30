@@ -78,9 +78,48 @@ class VbaVersionUpdateTests(unittest.TestCase):
             procedure = self.update_source.split("Public Sub " + name + "(")[1].split(
                 "End Sub"
             )[0]
-            self.assertIn("If managedUpdates Then", procedure)
             if name == "CheckLatestVersionManually":
+                self.assertIn("If managedUpdates Then", procedure)
                 self.assertIn("ShowManagedUpdateStatus", procedure)
+            else:
+                self.assertIn(
+                    "If managedUpdates Or NativeUpdate.IsInstalledAddIn Then", procedure
+                )
+
+    def test_direct_addin_hands_off_only_an_explicit_click(self):
+        manual = self.update_source.split("Public Sub CheckLatestVersionManually()")[
+            1
+        ].split("End Sub")[0]
+        handoff = manual.split("If NativeUpdate.IsInstalledAddIn Then")[1].split(
+            "End If"
+        )[0]
+        self.assertIn("NativeUpdate.CheckForUpdates", handoff)
+        self.assertIn("Exit Sub", handoff)
+        self.assertLess(manual.index(handoff), manual.index("SaveSetting"))
+        self.assertEqual(self.update_source.count("NativeUpdate.CheckForUpdates"), 1)
+        native = (REPOSITORY_ROOT / "vba/modules/NativeUpdate.bas").read_text(
+            encoding="utf-8-sig"
+        )
+        self.assertIn('root & "\\AddIn\\NADABAS.xlam"', native)
+        self.assertIn('folder & "\\Nadabas.NativeUpdate.exe"', native)
+        self.assertIn("If ApprovedHelper(helper, handle) Then", native)
+        self.assertIn('StrPtr("check")', native)
+        self.assertNotIn("SaveSetting", native)
+        self.assertNotIn("WinHttp", native)
+        publisher = (
+            REPOSITORY_ROOT / "dotnet/src/Nadabas.PackageUpdate/PublisherTrust.cs"
+        ).read_text()
+        pin = publisher.split('string Thumbprint = "')[1].split('"')[0]
+        self.assertIn(f'PUBLISHER As String = "{pin}"', native)
+
+    def test_legacy_tag_accepts_dotted_prefix_before_bare_v(self):
+        normalize = self.update_source.split("Private Function NormalizeVersion")[1]
+        dotted = normalize.index('If LCase$(Left$(versionText, 2)) = "v." Then')
+        bare = normalize.index('ElseIf LCase$(Left$(versionText, 1)) = "v" Then')
+        self.assertIn("Mid$(versionText, 3)", normalize[dotted:bare])
+        self.assertIn("Mid$(versionText, 2)", normalize[bare:])
+        self.assertIn('InStr(1, versionText, "..", vbBinaryCompare)', normalize)
+        self.assertNotIn("Check the network connection", self.update_source)
 
     def test_database_setting_is_applied_after_loading(self):
         settings_position = self.open_database_source.index(
@@ -213,6 +252,7 @@ class VbaVersionUpdateTests(unittest.TestCase):
                 ("Ribbon", "helpExchangeTools", ""),
                 ("Messages", "ExchangePreferenceError", ""),
                 ("Messages", "ManagedUpdateUnavailable", ""),
+                ("Messages", "NativeUpdateUnavailable", ""),
                 ("Messages", "DimensionLengthInvalid", ""),
                 ("Ribbon", "tglVersionCheck", ""),
                 ("Ribbon", "tglShowExchangeTools", ""),
