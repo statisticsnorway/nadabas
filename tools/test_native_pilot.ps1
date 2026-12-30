@@ -2,7 +2,8 @@
 param(
     [Parameter(Mandatory)][string]$BuildDirectory,
     [Parameter(Mandatory)][string]$WorkbookReleaseDirectory,
-    [Parameter(Mandatory)][string]$PreviousSignedPayload
+    [Parameter(Mandatory)][string]$PreviousSignedPayload,
+    [Parameter(Mandatory)][string]$PreviousNativePayload
 )
 $ErrorActionPreference = 'Stop'
 $dir = (Resolve-Path -LiteralPath $BuildDirectory).Path
@@ -13,7 +14,7 @@ $profile = Join-Path $dir 'test-profile'
 $root = Join-Path $profile 'installation'
 $scope = 'HKCU:\Software\NADABAS\NativePilotSmoke'
 $uninstall = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\NadabasNativePilotSmoke_is1'
-if ($record.packageVersion -ne '6.2.14.6' -or $installer.Count -ne 1 -or
+if ($record.packageVersion -ne '6.2.16.1' -or $record.vbaVersion -ne '6.02.016' -or $installer.Count -ne 1 -or
     $record.smokeRoot -ne $root -or (Test-Path -LiteralPath $profile) -or
     (Test-Path -LiteralPath $scope) -or (Test-Path -LiteralPath $uninstall) -or
     @(Get-Process -Name EXCEL -ErrorAction SilentlyContinue).Count) { throw 'Use a fresh isolated test build with Excel closed.' }
@@ -62,13 +63,28 @@ foreach ($arch in 'x64','x86') {
         Set-ItemProperty -LiteralPath $options -Name OPEN1 -Value $old
     }
     Invoke-NativeFixture $setup $flags $true
+    if ((Get-FileHash -LiteralPath (Join-Path $root 'AddIn\NADABAS.xlam')).Hash -ne $record.workbookSha256) {
+        throw 'The bundled signed 6.02.016 workbook was not activated.'
+    }
     $entry = Get-ItemProperty -LiteralPath $options
     if ($entry.OPEN -ne 'unrelated.xll' -or $entry.OPEN1 -ne $direct -or $entry.OPEN2) { throw 'Unexpected Excel registration.' }
     if ($arch -eq 'x64') {
         & $probe $root $release
         if ($LASTEXITCODE) { throw 'Native updater probe failed.' }
-    } elseif ((Get-FileHash -LiteralPath (Join-Path $root 'AddIn\NADABAS.xlam')).Hash -ne
-        (Get-FileHash -LiteralPath (Join-Path $release 'NADABAS.xlam')).Hash) { throw 'Migration downgraded the add-in.' }
+        # Reproduce the 6.2.14.6 native installation with the previous prerelease blocked.
+        foreach ($item in 'Nadabas.NativeUpdate.exe','Nadabas.NativeUpdate.exe.config','Chaos.NaCl.dll') {
+            Copy-Item -LiteralPath (Join-Path $PreviousNativePayload $item) -Destination (Join-Path $root "native\$item") -Force
+        }
+        Remove-Item -LiteralPath (Join-Path $root 'native\NADABAS.xlam')
+        [IO.File]::WriteAllText((Join-Path $root 'workbook-updates\state'),'6.02.014||||6.02.015|0')
+        Invoke-NativeFixture $setup $flags $true
+        if ((Get-FileHash -LiteralPath (Join-Path $root 'AddIn\NADABAS.xlam')).Hash -ne $record.workbookSha256 -or
+            [IO.File]::ReadAllText((Join-Path $root 'workbook-updates\state')) -ne '6.02.016|6.02.014|||6.02.015|0') {
+            throw 'The native upgrade failed.'
+        }
+        Invoke-NativeFixture $setup $flags $true
+        Write-Output 'Verified native 6.2.14.6 upgrade, block retention and repair.'
+    }
     Invoke-NativeFixture $remove @('/TESTEXCELSTATE=closed') $true
     $entry = Get-ItemProperty -LiteralPath $options
     if ($entry.OPEN -ne 'unrelated.xll' -or $entry.OPEN1 -ne $legacy) { throw 'Uninstall did not restore Excel registration.' }

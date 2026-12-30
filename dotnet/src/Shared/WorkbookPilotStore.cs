@@ -78,8 +78,19 @@ internal sealed partial class WorkbookPilotStore
             output.Write(bytes, 0, bytes.Length);
             output.Flush(true);
         }
-        if (File.Exists(StatePath)) File.Replace(path, StatePath, null);
-        else File.Move(path, StatePath);
+        var destination = StatePath;
+        if (!File.Exists(destination)) { File.Move(path, destination); return; }
+        // Hold the journal gate. Only retry a transient Windows replacement
+        // failure while both the original and the flushed staging file exist.
+        for (int attempt = 0; ; attempt++)
+        {
+            try { File.Replace(path, destination, null); return; }
+            catch (IOException e) when (attempt < 5 && (e.HResult & 0xffff) is 32 or 33 or 1175 &&
+                File.Exists(Plain(path)) && File.Exists(Plain(destination)))
+            {
+                Thread.Sleep(40 * (attempt + 1));
+            }
+        }
     }
 
     internal (string active, string pending, string blocked, bool paused) Status()

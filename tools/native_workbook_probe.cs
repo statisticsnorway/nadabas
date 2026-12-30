@@ -58,7 +58,8 @@ internal static class NativeWorkbookProbe
         Action<string, Func<bool>> apply = (name, closed) =>
             deploy.Invoke(store, new object[] { Enum.Parse(operation, name), closed, verify, true });
         Func<bool> idle = () => true;
-        require(baseline);
+        var bundled = File.ReadAllBytes(Path.Combine(root, "native", "NADABAS.xlam"));
+        require(bundled);
         var altered = (byte[])bytes.Clone();
         altered[7] ^= 1;
         Reject(() => stage.Invoke(store, new object[] { receipt, altered, verify }));
@@ -79,6 +80,26 @@ internal static class NativeWorkbookProbe
             return (string)result.GetType().GetProperty("Status", Instance).GetValue(result, null);
         };
         Func<string> automatic = () => check(false, null);
+        string cache = Path.Combine(root, "workbook-updates");
+        var state = Path.Combine(cache, "state");
+        if (check(true, null) != "up-to-date" || feed.Requests != 1)
+            throw new Exception("The bundled workbook must not offer a downgrade.");
+        const string blocked = "6.02.014||||6.02.015|0";
+        apply("Restore", idle);
+        require(baseline);
+        File.WriteAllText(state, blocked);
+        apply("Install", idle);
+        require(bundled);
+        feed = new PilotFeed(receipt, bytes);
+        if (check(true, null) != "up-to-date" || feed.Requests != 1 ||
+            File.ReadAllText(state) != "6.02.016|6.02.014|||6.02.015|0")
+            throw new Exception("An older block interfered with the manual check.");
+        apply("Restore", idle);
+        require(baseline);
+        // Replay the previous signed pilot in the isolated fixture.
+        File.WriteAllText(state, "6.02.014|||||0");
+        File.Delete(Path.Combine(cache, "last-check"));
+        feed = new PilotFeed(receipt, bytes);
         if (automatic() != "ready" || automatic() != "ready" || feed.Requests != 2)
             throw new Exception("Automatic signed update did not stage exactly once.");
         require(baseline);
@@ -86,7 +107,6 @@ internal static class NativeWorkbookProbe
         int checks = 0;
         Reject(() => apply("Update", () => ++checks == 1));
         require(baseline);
-        string cache = Path.Combine(root, "workbook-updates");
         string slot = Path.Combine(cache, "6.02.015", "NADABAS.xlam");
         File.WriteAllBytes(slot, altered);
         Reject(() => apply("Update", idle));
@@ -100,7 +120,7 @@ internal static class NativeWorkbookProbe
         require(bytes);
         if (automatic() != "deferred" || feed.Requests != 2) throw new Exception("Throttle failed.");
         apply("Install", idle);
-        require(bytes);
+        require(bundled);
         Reject(() => apply("Restore", () => false));
         apply("Restore", idle);
         require(baseline);
@@ -110,8 +130,6 @@ internal static class NativeWorkbookProbe
         require(baseline);
         if (File.ReadAllText(Path.Combine(cache, "state")) != "6.02.014|||||1")
             throw new Exception("Restore did not pause updates.");
-        const string blocked = "6.02.014||||6.02.015|0";
-        var state = Path.Combine(cache, "state");
         File.WriteAllText(state, blocked);
         File.Delete(Path.Combine(cache, "last-check"));
         feed = new PilotFeed(receipt, bytes);

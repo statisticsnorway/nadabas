@@ -25,6 +25,7 @@ end;
 procedure VerifyNativeTools;
 begin
   RequireNativeFile(ExpandConstant('{app}\NADABAS.xlam'), PilotWorkbookHash);
+  RequireNativeFile(ExpandConstant('{app}\native\NADABAS.xlam'), '{#BundledHash}');
   RequireNativeFile(NativeHelper, '{#UpdateHelperHash}');
   RequireNativeFile(NativeHelper + '.config', '{#ConfigHash}');
   RequireNativeFile(ExpandConstant('{app}\native\Chaos.NaCl.dll'), '{#ChaosHash}');
@@ -37,6 +38,9 @@ begin
   CheckLocalPath(LoaderPath);
   CheckLocalPath(NativeHelper);
   CheckLocalPath(ExpandConstant('{app}\native\Chaos.NaCl.dll'));
+  CheckLocalPath(ExpandConstant('{app}\native\NADABAS.xlam'));
+  if AllowPreviousPilot and FileExists(ExpandConstant('{app}\native\NADABAS.xlam')) then
+    RequireNativeFile(ExpandConstant('{app}\native\NADABAS.xlam'), '{#BundledHash}');
   if AllowPreviousPilot and not FileExists(NativeHelper) and not FileExists(LoaderPath) then begin
     Xll := ExpandConstant('{app}\Nadabas.Startup.xll');
     CheckLocalPath(Xll);
@@ -57,9 +61,14 @@ begin
     else RaiseException('The installed NADABAS startup file is not an approved pilot.');
     Exit;
   end;
-  VerifyNativeTools;
+  // Permit the exact signed native 6.2.14.6 installation during preflight only.
+  if AllowPreviousPilot and FileExists(NativeHelper) and
+     (CompareText(GetSHA256OfFile(NativeHelper), '63FE8FABD62BFC92089768E915D87C89EA111C37BF4215833A0DC985B4FD2885') = 0) then begin
+    RequireNativeFile(NativeHelper + '.config', '051099983B896673909E01A1F631B6652ABB88DA95C9F06F3EFEF4BE033091FA');
+    RequireNativeFile(ExpandConstant('{app}\native\Chaos.NaCl.dll'), '9C8E85AB35214F1684F1A9CF80098AAC0AF643976B353B067C841D852AB44E7B');
+  end else VerifyNativeTools;
   Digest := UpperCase(GetSHA256OfFile(LoaderPath));
-  if (Digest <> PilotWorkbookHash) and
+  if (Digest <> PilotWorkbookHash) and (Digest <> '{#BundledHash}') and
      (Digest <> 'B7C2C0CF38EC66BFCF8220CE86DDB06D3870D6149DE7EA63A3281FED4756402F') then
     RaiseException('Cannot verify the active Excel add-in.');
 end;

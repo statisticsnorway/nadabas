@@ -54,7 +54,7 @@ internal static class Program
             {
                 if (interactive) Message(result.Status switch
                 {
-                    "up-to-date" => "NADABAS is up to date.",
+                    "up-to-date" => "NADABAS " + store.Status().active + " is up to date on the pilot channel.",
                     "paused" => "Updates are paused after recovery.",
                     "disabled" => "Updates are disabled by policy.",
                     "checking" => "Another update check is running.",
@@ -123,12 +123,12 @@ internal static class Program
             PublisherTrust.Verify(path);
             return;
         }
-        // The release workstation validated these exact two Office files.
+        // The release workstation validated these exact Office files.
         // Never take this path after a failed Office signature check.
         PublisherTrust.Verify(typeof(Program).Assembly.Location);
         using var file = File.OpenRead(path);
         var digest = WorkbookRelease.Digest(Bytes(file, WorkbookRelease.MaxBytes));
-        if (digest != BaselineDigest && digest != WorkbookPilotApproval.Hash)
+        if (!IsApprovedWorkbook(digest))
             throw new IOException("Unapproved workbook.");
     }
 }

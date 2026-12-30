@@ -3,7 +3,8 @@ param(
     [Parameter(Mandatory)][string]$Workbook,
     [Parameter(Mandatory)][string]$Compiler,
     [Parameter(Mandatory)][string]$Output,
-    [ValidateSet('1.1.1','1.1.3','6.2.13.1','6.2.14.1','6.2.14.2','6.2.14.4','6.2.14.5','6.2.14.6','6.2.15.1')][string]$PackageVersion = '6.2.15.1',
+    [ValidateSet('1.1.1','1.1.3','6.2.13.1','6.2.14.1','6.2.14.2','6.2.14.4','6.2.14.5','6.2.16.1','6.2.15.1')][string]$PackageVersion = '6.2.15.1',
+    [string]$BundledWorkbook,
     [string]$WorkbookReleaseDirectory,
     [string]$Pilot110Payload,
     [string]$Pilot113Payload,
@@ -14,7 +15,8 @@ $ErrorActionPreference = 'Stop'
 $repo = Split-Path $PSScriptRoot
 $publisher = 'A70F7882B2F9F5C6D23A22C8AEC70211854B9EAF'
 $digest = 'B51B3689F3391A6951DCB01533D93636BB9EC860FC6ECBE785C070E55EE6789A'
-$native = $PackageVersion -eq '6.2.14.6'
+$native = $PackageVersion -eq '6.2.16.1'
+if ($native -ne [bool]$BundledWorkbook) { throw 'Only Setup 6.2.16.1 requires -BundledWorkbook with the approved 6.02.016 file.' }
 $repair = $native -or $PackageVersion -eq '6.2.14.5'
 $compact = $repair -or $PackageVersion -eq '6.2.14.4'
 $passwordFix = $compact -or $PackageVersion -in @('6.2.14.1','6.2.14.2')
@@ -52,6 +54,13 @@ if (-not [IO.Path]::IsPathFullyQualified($Output) -or (Test-Path -LiteralPath $O
 }
 if ((Get-FileHash -LiteralPath $Workbook).Hash -ne $digest) { throw "Use the approved $workbookVersion NADABAS.xlam." }
 Assert-Publisher $Workbook
+if ($native) {
+    $deployment = Get-Content -Raw -LiteralPath (Join-Path $repo 'dotnet/src/Nadabas.NativeUpdate/NativeDeployment.cs')
+    if ($deployment -notmatch 'const string BundledDigest = "([A-F0-9]{64})";') { throw 'Missing native workbook approval.' }
+    $bundledDigest = $Matches[1]
+    if ((Get-FileHash -LiteralPath $BundledWorkbook).Hash -ne $bundledDigest) { throw 'Unapproved 6.02.016 workbook.' }
+    Assert-Publisher $BundledWorkbook
+}
 if ($repair) {
     if (-not $WorkbookReleaseDirectory) { throw 'This Setup requires the published compact pilot release directory.' }
     $releasePath = (Resolve-Path -LiteralPath $WorkbookReleaseDirectory).Path
@@ -117,6 +126,11 @@ $pilot113Hashes = @{
     x64='A3552A3BE07C8F86D4B69142D311F01A26BF82D54CB96D8CB6E1D126C3F3C39C'
 }
 if ($native) {
+    $bundled = New-Item -ItemType Directory -Path (Join-Path $payload 'bundled')
+    $current = Join-Path $bundled.FullName 'NADABAS.xlam'
+    Copy-Item -LiteralPath $BundledWorkbook -Destination $current
+    if ((Get-FileHash -LiteralPath $current).Hash -ne $bundledDigest) { throw 'Bundled workbook changed.' }
+    $options += "/DBundledHash=$bundledDigest"
     $options += '/DChaosHash=' + (Get-FileHash -LiteralPath (Join-Path $payload 'Chaos.NaCl.dll')).Hash
     $options += '/DConfigHash=' + (Get-FileHash -LiteralPath (Join-Path $payload 'Nadabas.NativeUpdate.exe.config')).Hash
 }
@@ -165,7 +179,10 @@ $records = foreach ($variant in @('smoke','package')) {
     if ($signedSetup) { Assert-Publisher $installer -Timestamped }
     [pscustomobject]@{ variant=$variant; file=$installer; sha256=(Get-FileHash $installer).Hash; bytes=(Get-Item $installer).Length }
 }
-[ordered]@{ packageVersion=$PackageVersion; vbaVersion=$workbookVersion; workbookSha256=$digest
+[ordered]@{ packageVersion=$PackageVersion
+    vbaVersion=if ($native) { '6.02.016' } else { $workbookVersion }
+    workbookSha256=if ($native) { $bundledDigest } else { $digest }
+    recoverySha256=if ($native) { $digest }
     updateHelperSha256=$helperHash; sourceCommit=$approvedRevision; compilerVersion=$compilerVersion
     x86Sha256=if (!$native) { (Get-FileHash -LiteralPath (Join-Path $payload 'x86.xll')).Hash }
     x64Sha256=if (!$native) { (Get-FileHash -LiteralPath (Join-Path $payload 'x64.xll')).Hash }

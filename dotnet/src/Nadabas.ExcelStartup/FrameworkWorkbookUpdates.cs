@@ -80,11 +80,13 @@ namespace Nadabas.ExcelStartup
                     var receipt = await ReleaseTransport.ReadBounded(http, new Uri(WorkbookRelease.DirectoryUrl + WorkbookRelease.Receipt), 1024, deadline.Token).ConfigureAwait(false);
                     failure = "release-invalid";
                     var release = WorkbookRelease.Read(receipt, keys);
+                    // An older release may still be blocked by a previous installation.
+                    if (Version.Parse(release.Version) <= Version.Parse(state.active))
+                        return new() { Status = "up-to-date", Version = state.active };
                     if (release.Version == state.blocked && retryVersion == null)
                         return new() { Status = "blocked", Version = release.Version };
                     if (retryVersion != null && retryVersion != release.Version) return new() { Status = "blocked" };
-                    if (Version.Parse(release.Version) <= Version.Parse(state.active) || !MayActivate(release.Version))
-                        return new() { Status = "up-to-date" };
+                    if (!MayActivate(release.Version)) return new() { Status = "disabled" };
                     failure = "workbook-download";
                     var bytes = await ReleaseTransport.ReadBounded(http, new Uri(WorkbookRelease.DirectoryUrl + "NADABAS.xlam"), release.Length, deadline.Token).ConfigureAwait(false);
                     failure = "local-failed";

@@ -6,6 +6,11 @@ internal sealed partial class WorkbookPilotStore
 {
     internal const string NativeBaseline = "6.02.014";
     internal const string BaselineDigest = "ECF7EC366ED57DAD04B5B1B2A8BBD7FF1B8AED7ED8876A14A2545352DEB34A08";
+    internal const string BundledVersion = "6.02.016";
+    internal const string BundledDigest = "404F970BA7DD61E674AE1CA9D0FD1C823EF3A78AE8EBF1A4154F4005C6EF2139";
+
+    internal static bool IsApprovedWorkbook(string digest) =>
+        digest == BaselineDigest || digest == BundledDigest || digest == WorkbookPilotApproval.Hash;
 
     internal enum Operation { Install, Update, Restore }
 
@@ -22,8 +27,11 @@ internal sealed partial class WorkbookPilotStore
         {
             Operation.Update => state.Pending,
             Operation.Restore => baseline,
-            _ => state.Active
+            Operation.Install => BundledVersion,
+            _ => throw new ArgumentOutOfRangeException(nameof(operation))
         };
+        if (operation == Operation.Install && Version.Parse(state.Active) > Version.Parse(version))
+            throw new IOException("A newer workbook is already installed.");
         if (operation == Operation.Update)
         {
             UpdatePolicy.Read().RequireAllowed(manual, version);
@@ -33,36 +41,41 @@ internal sealed partial class WorkbookPilotStore
         var folder = Plain(Path.Combine(root, "AddIn"));
         Directory.CreateDirectory(folder);
         var target = Plain(Path.Combine(folder, "NADABAS.xlam"));
-        using var source = version == baseline
-            ? File.OpenRead(Plain(Path.Combine(root, "NADABAS.xlam")))
-            : VerifySlot(version, out _);
+        using var source = operation switch
+        {
+            Operation.Install => File.OpenRead(Plain(Path.Combine(root, "native", "NADABAS.xlam"))),
+            Operation.Restore => File.OpenRead(Plain(Path.Combine(root, "NADABAS.xlam"))),
+            _ => VerifySlot(version, out _)
+        };
         source.Position = 0;
         var bytes = Bytes(source, WorkbookRelease.MaxBytes);
         var digest = WorkbookRelease.Digest(bytes);
-        if (version == baseline && digest != BaselineDigest) throw new IOException("Unexpected baseline.");
-        if (version != baseline) WorkbookPilotApproval.RequireRelease(version, digest);
+        if (operation == Operation.Install && digest != BundledDigest) throw new IOException("Unexpected bundled workbook.");
+        if (operation == Operation.Restore && digest != BaselineDigest) throw new IOException("Unexpected baseline.");
+        if (operation == Operation.Update) WorkbookPilotApproval.RequireRelease(version, digest);
         verifyPublisher(source.Name);
 
         if (File.Exists(target))
         {
             using var current = File.OpenRead(target);
             var previous = WorkbookRelease.Digest(Bytes(current, WorkbookRelease.MaxBytes));
-            if (previous != BaselineDigest && previous != WorkbookPilotApproval.Hash)
+            if (!IsApprovedWorkbook(previous))
                 throw new IOException("Unknown file at the Excel add-in location.");
         }
 
-        if (operation == Operation.Install && state.Trial != "")
+        if (operation == Operation.Install)
         {
-            state.Blocked = state.Trial;
-            state.Trial = "";
+            // The published pilot and its cache are independent of this bundled copy.
+            if (state.Trial != "") state.Blocked = state.Trial;
+            if (state.Active != version) state.Previous = state.Active;
         }
-        if (operation != Operation.Install)
+        else
         {
             state.Previous = operation == Operation.Update ? state.Active : "";
-            state.Active = version;
-            state.Trial = state.Pending = "";
             state.Paused = operation == Operation.Restore;
         }
+        state.Active = version;
+        state.Trial = state.Pending = "";
         ReplaceAndCommit(target, bytes, state, excelClosed);
         return version;
     }

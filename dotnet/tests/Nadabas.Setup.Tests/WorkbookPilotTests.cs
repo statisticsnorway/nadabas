@@ -45,6 +45,25 @@ public sealed class WorkbookPilotTests : IDisposable
     }
 
     [Fact]
+    public async Task BriefWindowsJournalLockDoesNotLoseTheVerifiedUpdate()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        var state = Path.Combine(store.Cache, "state");
+        File.WriteAllText(state, "6.02.014|||||0");
+        using var held = File.Open(state, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+        var staging = Task.Run(() => Stage());
+        try
+        {
+            Assert.True(SpinWait.SpinUntil(() => File.Exists(state + ".new"), TimeSpan.FromSeconds(5)));
+            await Task.Delay(60);
+        }
+        finally { held.Dispose(); }
+        await staging;
+        Assert.Equal((Baseline, Update, "", false), store.Status());
+        Assert.False(File.Exists(state + ".new"));
+    }
+
+    [Fact]
     public void ManualRetryMustVerifyTheExactBlockedReleaseBeforeChangingState()
     {
         Stage();

@@ -5,7 +5,7 @@
     <OutputType>WinExe</OutputType>
     <UseWindowsForms>true</UseWindowsForms>
     <Prefer32Bit>false</Prefer32Bit>
-    <Version>6.2.14.6</Version>
+    <Version>6.2.16.1</Version>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
     <AutomaticallyUseReferenceAssemblyPackages>false</AutomaticallyUseReferenceAssemblyPackages>
     <DefineConstants>$(DefineConstants);NADABAS_NATIVE;NADABAS_COMPACT;NADABAS_PILOT_REPAIR;NADABAS_EXCEL_UPDATES</DefineConstants>

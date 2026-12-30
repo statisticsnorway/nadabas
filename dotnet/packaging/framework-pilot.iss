@@ -1,7 +1,7 @@
 ; The native pilot registers the signed XLAM directly. Earlier pilots use the XLL.
 #define FrameworkPilot
 #define FrameworkVbaHandoff
-#if PackageVersion == "6.2.14.6"
+#if PackageVersion == "6.2.16.1"
   #define NativePilot
 #endif
 #if (PackageVersion == "6.2.14.4") || (PackageVersion == "6.2.14.5") || defined(NativePilot)
@@ -93,6 +93,7 @@ SignedUninstaller=yes
 [Files]
 #ifdef NativePilot
 Source: "{#PayloadDir}\Nadabas.NativeUpdate.exe"; DestDir: "{app}\native"; Flags: ignoreversion
+Source: "{#PayloadDir}\bundled\NADABAS.xlam"; DestDir: "{app}\native"; Flags: ignoreversion
 Source: "{#PayloadDir}\Nadabas.NativeUpdate.exe.config"; DestDir: "{app}\native"; Flags: ignoreversion
 Source: "{#PayloadDir}\Chaos.NaCl.dll"; DestDir: "{app}\native"; Flags: ignoreversion
 #else
