@@ -32,12 +32,20 @@ namespace Nadabas.ExcelStartup
             catch (IOException) { return false; }
         }
 
-        internal static async Task<FrameworkDownloadStatus> Check(string root, bool manual, CancellationToken token)
+#if !NADABAS_NATIVE
+        internal static Task<FrameworkDownloadStatus> Check(string root, bool manual, CancellationToken token) =>
+            Download(root, FrameworkVbaWorkbook.Version, manual, token,
+                () => FrameworkReleaseCheck.CreateHandler(ServicePointManager.SecurityProtocol),
+                new FrameworkPackageClient(root).VerifyWorkbookPublisher);
+#endif
+
+        internal static async Task<FrameworkDownloadStatus> Download(string root, string baseline, bool manual,
+            CancellationToken token, Func<HttpMessageHandler> handler, Action<string, CancellationToken> verifyPublisher)
         {
             var policy = UpdatePolicy.Read();
             if (!policy.Enabled || (!manual && !policy.Automatic)) return new() { Status = "disabled" };
             var keys = TrustedKeys();
-            var store = new WorkbookPilotStore(root, FrameworkVbaWorkbook.Version, keys);
+            var store = new WorkbookPilotStore(root, baseline, keys);
             var state = store.Status();
             if (state.paused) return new() { Status = "paused" };
             if (state.pending != "" && MayActivate(state.pending)) return new() { Status = "ready", Version = state.pending };
@@ -59,7 +67,7 @@ namespace Nadabas.ExcelStartup
                 gate.Flush(true);
                 using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
                 deadline.CancelAfter(TimeSpan.FromMinutes(2));
-                using var http = new HttpClient(FrameworkReleaseCheck.CreateHandler(ServicePointManager.SecurityProtocol));
+                using var http = new HttpClient(handler());
                 http.DefaultRequestHeaders.UserAgent.ParseAdd("NADABAS-Workbook/1");
                 // Only a fixed stage code reaches the UI. Exceptions can contain
                 // private paths, proxy details or signed redirect URLs.
@@ -76,11 +84,10 @@ namespace Nadabas.ExcelStartup
                     var bytes = await ReleaseTransport.ReadBounded(http, new Uri(WorkbookRelease.DirectoryUrl + "NADABAS.xlam"), release.Length, deadline.Token).ConfigureAwait(false);
                     failure = "local-failed";
                     UpdatePolicy.Read().RequireAllowed(manual, release.Version);
-                    var verifier = new FrameworkPackageClient(root);
                     store.Stage(receipt, bytes, path =>
                     {
                         failure = "publisher-failed";
-                        verifier.VerifyWorkbookPublisher(path, deadline.Token);
+                        verifyPublisher(path, deadline.Token);
                         failure = "local-failed";
                     });
                     var pending = store.Status().pending;

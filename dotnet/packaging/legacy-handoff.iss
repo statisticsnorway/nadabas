@@ -160,7 +160,9 @@ end;
 
 function PreviousLoader(const Value: String): Boolean;
 begin
-#ifdef FrameworkPilot
+#ifdef NativePilot
+  Result := RefersTo(Value, ExpandConstant('{app}\Nadabas.Startup.xll'));
+#elif defined(FrameworkPilot)
   Result := False;
 #else
   Result := RefersTo(Value, ExpandConstant('{app}\Nadabas.Loader.Test.xll'));

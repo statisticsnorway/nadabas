@@ -2,19 +2,11 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Reflection;
-using System.Runtime.Serialization;
 using System.Runtime.Serialization.Json;
 using System.Security.Cryptography;
 using ExcelDna.Integration;
 
 namespace Nadabas.ExcelStartup;
-
-[DataContract]
-internal sealed class FrameworkDownloadStatus
-{
-    [DataMember] internal string? Status { get; set; }
-    [DataMember] internal string? Version { get; set; }
-}
 
 internal sealed class FrameworkPackageClient
 {

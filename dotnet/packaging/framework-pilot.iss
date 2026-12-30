@@ -1,8 +1,10 @@
-; One offline installer for desktop Excel. The active VBA and XLL are pinned
-; by this package. The Framework XLL independently verifies the workbook on open.
+; The native pilot registers the signed XLAM directly. Earlier pilots use the XLL.
 #define FrameworkPilot
 #define FrameworkVbaHandoff
-#if (PackageVersion == "6.2.14.4") || (PackageVersion == "6.2.14.5")
+#if PackageVersion == "6.2.14.6"
+  #define NativePilot
+#endif
+#if (PackageVersion == "6.2.14.4") || (PackageVersion == "6.2.14.5") || defined(NativePilot)
   #define CompactPilot
 #endif
 #if (PackageVersion == "6.2.13.1") || (PackageVersion == "6.2.14.1") || defined(UpdateHelperHash)
@@ -19,9 +21,15 @@
 #endif
 #ifdef SmokeTest
   #define FrameworkSmokeExcelState
+  #ifdef NativePilot
+  #define ProductName "NADABAS Native Installer Smoke"
+  #define PackageId "NadabasNativePilotSmoke"
+  #define ExcelBase "Software\NADABAS\NativePilotSmoke\Excel"
+  #else
   #define ProductName "NADABAS Framework Installer Smoke"
   #define PackageId "NadabasFrameworkPilotSmoke"
   #define ExcelBase "Software\NADABAS\FrameworkPilotSmoke\Excel"
+  #endif
 #else
   #ifdef ExcelDistribution
     #define ProductName "NADABAS for Excel"
@@ -83,22 +91,43 @@ SignTool=nadabas_pilot
 SignedUninstaller=yes
 #endif
 [Files]
+#ifdef NativePilot
+Source: "{#PayloadDir}\Nadabas.NativeUpdate.exe"; DestDir: "{app}\native"; Flags: ignoreversion
+Source: "{#PayloadDir}\Nadabas.NativeUpdate.exe.config"; DestDir: "{app}\native"; Flags: ignoreversion
+Source: "{#PayloadDir}\Chaos.NaCl.dll"; DestDir: "{app}\native"; Flags: ignoreversion
+#else
 #ifdef UpdateHelperHash
 Source: "{#PayloadDir}\Nadabas.PackageUpdate.exe"; DestDir: "{app}\updater"; Flags: ignoreversion
+#endif
 #endif
 #ifdef ExcelDistribution
 Source: "..\..\LICENSE.md"; DestDir: "{app}"; Flags: ignoreversion
 #endif
+#ifndef NativePilot
 Source: "{#PayloadDir}\x86.xll"; DestName: "Nadabas.Startup.xll"; DestDir: "{app}"; Flags: ignoreversion; Check: InstallX86
 Source: "{#PayloadDir}\x64.xll"; DestName: "Nadabas.Startup.xll"; DestDir: "{app}"; Flags: ignoreversion; Check: InstallX64
+#endif
 Source: "{#PayloadDir}\NADABAS.xlam"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#PayloadDir}\x86.txt"; DestDir: "{app}"; DestName: "excel-architecture.txt"; Check: InstallX86; Flags: ignoreversion
 Source: "{#PayloadDir}\x64.txt"; DestDir: "{app}"; DestName: "excel-architecture.txt"; Check: InstallX64; Flags: ignoreversion
-#if defined(CompactPilot) && !defined(SmokeTest)
+#if defined(NativePilot) && !defined(SmokeTest)
+[Tasks]
+Name: "automatic"; Description: "Check for signed NADABAS updates after setup and at Windows sign-in"
+[Icons]
+Name: "{userprograms}\NADABAS\Restore NADABAS"; Filename: "{app}\native\Nadabas.NativeUpdate.exe"; Parameters: "restore"
+Name: "{userprograms}\NADABAS\Check for updates"; Filename: "{app}\native\Nadabas.NativeUpdate.exe"; Parameters: "check"
+Name: "{userstartup}\NADABAS Updates"; Filename: "{app}\native\Nadabas.NativeUpdate.exe"; Parameters: "automatic"; Tasks: automatic
+[Run]
+Filename: "{app}\native\Nadabas.NativeUpdate.exe"; Parameters: "automatic"; Flags: nowait; Tasks: automatic
+#elif defined(CompactPilot) && !defined(SmokeTest)
 [Icons]
 Name: "{userprograms}\NADABAS\Restore NADABAS"; Filename: "{app}\updater\Nadabas.PackageUpdate.exe"; Parameters: "restore"
 #endif
 [UninstallDelete]
+#ifdef NativePilot
+Type: files; Name: "{app}\AddIn\NADABAS.xlam"
+Type: dirifempty; Name: "{app}\AddIn"
+#endif
 #ifdef CompactPilot
 Type: files; Name: "{app}\workbook-restore.request"
 #endif
@@ -136,7 +165,11 @@ end;
 
 function LoaderPath: String;
 begin
+#ifdef NativePilot
+  Result := ExpandConstant('{app}\AddIn\NADABAS.xlam');
+#else
   Result := ExpandConstant('{app}\Nadabas.Startup.xll');
+#endif
 end;
 
 #include "excel-registration.iss"
@@ -209,6 +242,9 @@ begin
 end;
 #endif
 
+#ifdef NativePilot
+#include "native-pilot.iss"
+#else
 procedure VerifyPayload(AllowPreviousPilot: Boolean);
 var Digest, PreviousDigest, Pilot112Digest, Pilot113Digest, InstalledDigest, InstalledBook, Workbook: String;
     ApprovedPrevious: Boolean;
@@ -264,6 +300,7 @@ begin
   if not ApprovedPrevious then
     RaiseException('The installed NADABAS files have changed. Contact IT support before replacing them.');
 end;
+#endif
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var Root, Expected: String; Item: TFindRec;
@@ -303,7 +340,9 @@ begin
         repeat
           if (Item.Name <> '.') and (Item.Name <> '..') then begin
             if not RegKeyExists(HKCU32, ExpandConstant('Software\Microsoft\Windows\CurrentVersion\Uninstall\{#PackageId}_is1')) then begin
-#if PackageVersion == "6.2.14.5"
+#ifdef NativePilot
+              if not CanRepairNativeSource then
+#elif PackageVersion == "6.2.14.5"
               if not CanRepairCompact144 then
 #endif
               RaiseException('Another installation or files already exist in ' + Root + '. Contact IT before replacing them.');
@@ -338,11 +377,17 @@ begin
     RetainedBackup := False;
   end;
   if CurStep <> ssPostInstall then Exit;
+#ifdef NativePilot
+  PrepareNativeWorkbook;
+#endif
   VerifyPayload(False);
   Failure := LegacyPreflight;
   if Failure <> '' then RaiseException(Failure);
   SaveSelectedLanguage;
-  if not SwitchLegacy then RegisterLoader;
+#ifdef NativePilot
+  if not ReplacePreviousRegistration then
+#endif
+    if not SwitchLegacy then RegisterLoader;
   RegistrationComplete := True;
 end;
 

@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <OutputType>WinExe</OutputType>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Prefer32Bit>false</Prefer32Bit>
+    <Version>6.2.14.6</Version>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <AutomaticallyUseReferenceAssemblyPackages>false</AutomaticallyUseReferenceAssemblyPackages>
+    <DefineConstants>$(DefineConstants);NADABAS_NATIVE;NADABAS_COMPACT;NADABAS_PILOT_REPAIR;NADABAS_EXCEL_UPDATES</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="System.Net.Http" />
+    <Reference Include="System.Runtime.Serialization" />
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies.net48" Version="1.0.3" PrivateAssets="all" />
+    <PackageReference Include="NetSparkleUpdater.Chaos.NaCl" Version="0.9.4" />
+    <Compile Include="../Shared/Workbook*.cs;../Shared/ReleaseTransport.cs;../Shared/ReleaseKeys.cs;../Shared/PackageVersion.cs" />
+    <Compile Include="../Nadabas.PackageUpdate/UpdatePolicy.cs;../Nadabas.PackageUpdate/PublisherTrust.cs" />
+    <Compile Include="../Nadabas.ExcelStartup/FrameworkWorkbookUpdates.cs;../Nadabas.ExcelStartup/FrameworkDownloadStatus.cs" />
+    <EmbeddedResource Include="../Nadabas.PackageUpdate/update-channel.json" LogicalName="Nadabas.UpdateChannel.json" />
+  </ItemGroup>
+</Project>

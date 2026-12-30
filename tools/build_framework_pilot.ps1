@@ -3,7 +3,7 @@ param(
     [Parameter(Mandatory)][string]$Workbook,
     [Parameter(Mandatory)][string]$Compiler,
     [Parameter(Mandatory)][string]$Output,
-    [ValidateSet('1.1.1','1.1.3','6.2.13.1','6.2.14.1','6.2.14.2','6.2.14.4','6.2.14.5','6.2.15.1')][string]$PackageVersion = '6.2.15.1',
+    [ValidateSet('1.1.1','1.1.3','6.2.13.1','6.2.14.1','6.2.14.2','6.2.14.4','6.2.14.5','6.2.14.6','6.2.15.1')][string]$PackageVersion = '6.2.15.1',
     [string]$WorkbookReleaseDirectory,
     [string]$Pilot110Payload,
     [string]$Pilot113Payload,
@@ -14,7 +14,8 @@ $ErrorActionPreference = 'Stop'
 $repo = Split-Path $PSScriptRoot
 $publisher = 'A70F7882B2F9F5C6D23A22C8AEC70211854B9EAF'
 $digest = 'B51B3689F3391A6951DCB01533D93636BB9EC860FC6ECBE785C070E55EE6789A'
-$repair = $PackageVersion -eq '6.2.14.5'
+$native = $PackageVersion -eq '6.2.14.6'
+$repair = $native -or $PackageVersion -eq '6.2.14.5'
 $compact = $repair -or $PackageVersion -eq '6.2.14.4'
 $passwordFix = $compact -or $PackageVersion -in @('6.2.14.1','6.2.14.2')
 $automatic = $compact -or $PackageVersion -in @('6.2.14.2','6.2.15.1')
@@ -52,7 +53,7 @@ if (-not [IO.Path]::IsPathFullyQualified($Output) -or (Test-Path -LiteralPath $O
 if ((Get-FileHash -LiteralPath $Workbook).Hash -ne $digest) { throw "Use the approved $workbookVersion NADABAS.xlam." }
 Assert-Publisher $Workbook
 if ($repair) {
-    if (-not $WorkbookReleaseDirectory) { throw 'Setup 6.2.14.5 requires the published compact pilot release directory.' }
+    if (-not $WorkbookReleaseDirectory) { throw 'This Setup requires the published compact pilot release directory.' }
     $releasePath = (Resolve-Path -LiteralPath $WorkbookReleaseDirectory).Path
     & dotnet run --project (Join-Path $repo 'dotnet/tools/Nadabas.FeedSigning') -c Release -p:RestoreLockedMode=true -- verify-pilot-approval $releasePath
     if ($LASTEXITCODE) { throw 'The approved pilot workbook and its publisher must verify before signing Setup.' }
@@ -65,14 +66,22 @@ $helperHash = ''
 if ($automatic) {
     $helperProject = Join-Path $repo 'dotnet/src/Nadabas.PackageUpdate'
     $helperOutput = Join-Path $build 'updater'
-    if ($compact) {
+    if ($native) {
+        & dotnet build (Join-Path $repo 'dotnet/src/Nadabas.NativeUpdate') -c Release -p:RestoreLockedMode=true -o $helperOutput
+    } elseif ($compact) {
         & dotnet build (Join-Path $repo 'dotnet/src/Nadabas.WorkbookRestart') -c Release -p:RestoreLockedMode=true "-p:WorkbookPilotRepair=$repair" -o $helperOutput
     } else {
         & dotnet publish $helperProject -c Release -r win-x86 --self-contained true -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -p:DebugType=None -p:FrameworkPackageUpdater=true -o $helperOutput
     }
     if ($LASTEXITCODE) { throw 'Building the independent update process failed.' }
-    $helper = Join-Path $payload 'Nadabas.PackageUpdate.exe'
-    $helperFile = if ($compact) { 'Nadabas.WorkbookRestart.exe' } else { 'Nadabas.PackageUpdate.exe' }
+    $helperName = if ($native) { 'Nadabas.NativeUpdate.exe' } else { 'Nadabas.PackageUpdate.exe' }
+    $helper = Join-Path $payload $helperName
+    $helperFile = if ($compact -and -not $native) { 'Nadabas.WorkbookRestart.exe' } else { $helperName }
+    if ($native) {
+        foreach ($item in 'Chaos.NaCl.dll','Nadabas.NativeUpdate.exe.config') {
+            Copy-Item -LiteralPath (Join-Path $helperOutput $item) -Destination $payload
+        }
+    }
     Copy-Item (Join-Path $helperOutput $helperFile) $helper
     if ($SignTool) {
         & $SignTool sign /sha1 $publisher /s My /fd SHA256 /tr $timestamp /td SHA256 $helper
@@ -81,7 +90,7 @@ if ($automatic) {
     }
     $helperLease = [IO.File]::OpenRead($helper)
     try {
-        if ($repair) {
+        if ($repair -and -not $native) {
             $approval = & $helper verify-approved-workbook $outputDir (Join-Path $releasePath 'NADABAS.xlam') | Out-String
             if ($LASTEXITCODE -ne 0 -or $approval.Trim() -ne 'pilot-workbook-approved') {
                 throw 'The restart helper and the approved pilot release do not agree.'
@@ -90,7 +99,7 @@ if ($automatic) {
         $helperHash = (Get-FileHash -InputStream $helperLease -Algorithm SHA256).Hash
     } finally { $helperLease.Dispose() }
 }
-if (-not ($Pilot110Payload -or $Pilot113Payload)) {
+if (-not ($Pilot110Payload -or $Pilot113Payload -or $native)) {
     & dotnet build (Join-Path $repo 'dotnet/src/Nadabas.ExcelStartup') -c Release -p:FrameworkVbaPrototype=true "-p:FrameworkWorkbook602014=$passwordFix" "-p:FrameworkWorkbook602015=$workbook015" "-p:UpdateHelperHash=$helperHash" "-p:CompactWorkbookPilot=$compact" "-p:WorkbookPilotRepair=$repair" -p:RestoreLockedMode=true --artifacts-path $build
     if ($LASTEXITCODE) { throw 'Framework startup build failed.' }
 }
@@ -107,7 +116,15 @@ $pilot113Hashes = @{
     x86='BA7966D332BDD21F489B4182D8A93EFF0DA3D08DB85B9E352FBD6F47721E007E'
     x64='A3552A3BE07C8F86D4B69142D311F01A26BF82D54CB96D8CB6E1D126C3F3C39C'
 }
+if ($native) {
+    $options += '/DChaosHash=' + (Get-FileHash -LiteralPath (Join-Path $payload 'Chaos.NaCl.dll')).Hash
+    $options += '/DConfigHash=' + (Get-FileHash -LiteralPath (Join-Path $payload 'Nadabas.NativeUpdate.exe.config')).Hash
+}
 foreach ($arch in @('x86','x64')) {
+    if ($native) {
+        [IO.File]::WriteAllText((Join-Path $payload "$arch.txt"), $arch)
+        continue
+    }
     $xll = Join-Path $payload "$arch.xll"
     if ($Pilot110Payload -or $Pilot113Payload) {
         $previous = if ($distribution) { $Pilot113Payload } else { $Pilot110Payload }
@@ -150,8 +167,8 @@ $records = foreach ($variant in @('smoke','package')) {
 }
 [ordered]@{ packageVersion=$PackageVersion; vbaVersion=$workbookVersion; workbookSha256=$digest
     updateHelperSha256=$helperHash; sourceCommit=$approvedRevision; compilerVersion=$compilerVersion
-    x86Sha256=(Get-FileHash -LiteralPath (Join-Path $payload 'x86.xll')).Hash
-    x64Sha256=(Get-FileHash -LiteralPath (Join-Path $payload 'x64.xll')).Hash
+    x86Sha256=if (!$native) { (Get-FileHash -LiteralPath (Join-Path $payload 'x86.xll')).Hash }
+    x64Sha256=if (!$native) { (Get-FileHash -LiteralPath (Join-Path $payload 'x64.xll')).Hash }
     signed=[bool]$SignTool; smokeRoot=$smokeRoot; installers=@($records) } |
     ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $outputDir 'build-record.json') -Encoding utf8
 Write-Output "Framework pilot and isolated test installer prepared in $outputDir"

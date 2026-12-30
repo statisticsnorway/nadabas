@@ -1,0 +1,91 @@
+// Direct Excel registration. Only the off-process updater manages the active copy.
+function NativeHelper: String;
+begin
+  Result := ExpandConstant('{app}\native\Nadabas.NativeUpdate.exe');
+end;
+
+procedure RequireNativeFile(const Path, Digest: String);
+begin
+  CheckLocalPath(Path);
+  if not FileExists(Path) or (CompareText(GetSHA256OfFile(Path), Digest) <> 0) then
+    RaiseException('Cannot verify a NADABAS installation component: ' + Path);
+end;
+
+function CanRepairNativeSource: Boolean;
+var Names: TArrayOfString; I: Integer; Value: String;
+begin
+  Result := False;
+  if not FileExists(ExpandConstant('{app}\unins000.dat')) then Exit;
+  if not RegGetValueNames(ExcelRegistry, OptionsKey, Names) then Exit;
+  for I := 0 to GetArrayLength(Names) - 1 do
+    if IsOpenName(Names[I]) and RegQueryStringValue(ExcelRegistry, OptionsKey, Names[I], Value) and
+       (PreviousLoader(Value) or RefersTo(Value, LoaderPath)) then begin Result := True; Exit; end;
+end;
+
+procedure VerifyNativeTools;
+begin
+  RequireNativeFile(ExpandConstant('{app}\NADABAS.xlam'), PilotWorkbookHash);
+  RequireNativeFile(NativeHelper, '{#UpdateHelperHash}');
+  RequireNativeFile(NativeHelper + '.config', '{#ConfigHash}');
+  RequireNativeFile(ExpandConstant('{app}\native\Chaos.NaCl.dll'), '{#ChaosHash}');
+end;
+
+procedure VerifyPayload(AllowPreviousPilot: Boolean);
+var Xll, Digest, First, Repair: String;
+begin
+  RequireNativeFile(ExpandConstant('{app}\NADABAS.xlam'), PilotWorkbookHash);
+  CheckLocalPath(LoaderPath);
+  CheckLocalPath(NativeHelper);
+  CheckLocalPath(ExpandConstant('{app}\native\Chaos.NaCl.dll'));
+  if AllowPreviousPilot and not FileExists(NativeHelper) and not FileExists(LoaderPath) then begin
+    Xll := ExpandConstant('{app}\Nadabas.Startup.xll');
+    CheckLocalPath(Xll);
+    if InstallX86 then begin
+      First := 'DCAF0150DA55BB1C22AAD36DDBE21CF957A53A129F87F5459544F78588B58AD8';
+      Repair := 'DE97FC822C1C8CAC526E18F7FF786FFE89995BEBBB457AFDACAEA2D670580009';
+    end else begin
+      First := '3DB1FEB2D4C7D708109E7D9DA1C84B87613ACE5278278836A305308826EFDE06';
+      Repair := '3AD0327E9BE9F33F49105A4DDB3455E971440BC4368DDEC5429917657C2F79C4';
+    end;
+    Digest := UpperCase(GetSHA256OfFile(Xll));
+    if Digest = First then
+      RequireNativeFile(ExpandConstant('{app}\updater\Nadabas.PackageUpdate.exe'),
+        '3BF4C20FEFCA93C32F0020978B05D3B766E5019306BE24BE0F072CFCF9CBFF4E')
+    else if Digest = Repair then
+      RequireNativeFile(ExpandConstant('{app}\updater\Nadabas.PackageUpdate.exe'),
+        '7390A773320E4BB5834D45908192BB6F1925660F683CCFFBBFB1B7978DBA6B88')
+    else RaiseException('The installed NADABAS startup file is not an approved pilot.');
+    Exit;
+  end;
+  VerifyNativeTools;
+  Digest := UpperCase(GetSHA256OfFile(LoaderPath));
+  if (Digest <> PilotWorkbookHash) and
+     (Digest <> 'B7C2C0CF38EC66BFCF8220CE86DDB06D3870D6149DE7EA63A3281FED4756402F') then
+    RaiseException('Cannot verify the active Excel add-in.');
+end;
+
+procedure PrepareNativeWorkbook;
+var Code: Integer;
+begin
+  VerifyNativeTools;
+  if not Exec(NativeHelper, 'install', '', SW_HIDE, ewWaitUntilTerminated, Code) or (Code <> 0) then
+    RaiseException('Cannot prepare the signed Excel add-in. Close Excel and retry Setup.');
+  if not ExcelClosed then RaiseException('Close Excel and retry Setup.');
+end;
+
+function ReplacePreviousRegistration: Boolean;
+var Names: TArrayOfString; I: Integer; Value: String;
+begin
+  Result := False;
+  if not RegKeyExists(ExcelRegistry, OptionsKey) then Exit;
+  if not RegGetValueNames(ExcelRegistry, OptionsKey, Names) then RaiseException('Cannot inspect Excel startup.');
+  for I := 0 to GetArrayLength(Names) - 1 do
+    if IsOpenName(Names[I]) and RegQueryStringValue(ExcelRegistry, OptionsKey, Names[I], Value) and
+       PreviousLoader(Value) then begin
+      RequireEntry(Names[I], Value);
+      if not RegWriteStringValue(ExcelRegistry, OptionsKey, Names[I], LoaderEntry) then
+        RaiseException('Cannot register the Excel add-in.');
+      Result := True;
+      Exit;
+    end;
+end;

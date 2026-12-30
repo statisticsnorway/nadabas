@@ -2,7 +2,9 @@
 // Smoke builds must never change the user's real NADABAS language.
 const
 #ifdef SmokeTest
-  #ifdef FrameworkPilot
+  #ifdef NativePilot
+  LanguageKey = 'Software\NADABAS\NativePilotSmoke\Language';
+  #elif defined(FrameworkPilot)
   LanguageKey = 'Software\NADABAS\FrameworkPilotSmoke\Language';
   #else
   LanguageKey = 'Software\NADABAS\InstallerSmoke\Language';

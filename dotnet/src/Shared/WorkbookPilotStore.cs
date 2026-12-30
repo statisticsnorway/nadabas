@@ -1,7 +1,7 @@
 namespace Nadabas.PackageUpdate;
 
 // The installer owns the baseline. Releases live in independent immutable slots.
-internal sealed class WorkbookPilotStore
+internal sealed partial class WorkbookPilotStore
 {
     private readonly string root, baseline;
     internal string Cache { get; }
@@ -42,7 +42,8 @@ internal sealed class WorkbookPilotStore
     }
     private string Slot(string version) => Plain(Path.Combine(Cache, WorkbookRelease.RequireVersion(version)));
     private string StatePath => Plain(Path.Combine(Cache, "state"));
-    // Active and previous have completed Excel startup. Trial has not.
+    // The XLL records successful startup. Direct Excel registration records
+    // the installed bytes and cannot attest that Excel executed Auto_Open.
     private sealed class State
     {
         internal string Active = "", Previous = "", Pending = "", Trial = "", Blocked = "";
