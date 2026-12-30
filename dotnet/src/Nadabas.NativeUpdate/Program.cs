@@ -8,11 +8,12 @@ using static Nadabas.PackageUpdate.WorkbookPilotStore;
 
 namespace Nadabas.NativeUpdate;
 
-internal static class Program
+internal static partial class Program
 {
     private const string Preferences = @"HKEY_CURRENT_USER\Software\VB and VBA Program Settings\NADABAS\VersionUpdate";
     private const string Provider = @"SOFTWARE\Microsoft\Cryptography\OID\EncodingType 0\CryptSIPDllIsMyFileType2\{6E64D5BD-CEB0-4B66-B4A0-15AC71775C48}";
 
+#if !NADABAS_TRIAL_017
     [STAThread]
     private static int Main(string[] args)
     {
@@ -86,6 +87,8 @@ internal static class Program
             return 1;
         }
     }
+
+#endif
 
     private static void Message(string text) =>
         MessageBox.Show(text, "NADABAS", MessageBoxButtons.OK, MessageBoxIcon.Information);

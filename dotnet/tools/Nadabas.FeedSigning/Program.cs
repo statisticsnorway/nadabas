@@ -109,7 +109,7 @@ if (args.Length == 5 && args[0] is "prepare-feed" or "prepare-workbook")
     {
         if (tag != WorkbookRelease.Tag || lease.Length > WorkbookRelease.MaxBytes ||
             Convert.ToHexString(SHA256.HashData(lease)) != WorkbookPilotApproval.Hash)
-            throw new IOException("Use the approved 6.02.015 workbook and the dedicated compact pilot tag.");
+            throw new IOException("Use the approved " + WorkbookPilotApproval.Version + " workbook and the dedicated compact pilot tag.");
         PublisherTrust.Verify(installer);
     }
     if (lease.Length > SignedFeed.MaximumPackageBytes) throw new IOException("Package exceeds download limit.");

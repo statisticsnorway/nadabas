@@ -45,6 +45,11 @@ def main():
             "-c",
             "Release",
             *(["-p:FrameworkPackageUpdater=true"] if args.excel_package else []),
+            *(
+                ["-p:WorkbookTrial017=true"]
+                if args.pilot_workbook and args.tag == "compact-workbook-pilot-03"
+                else []
+            ),
             "--",
             "prepare-workbook" if args.pilot_workbook else "prepare-feed",
             str(args.feed_key.resolve(strict=True)),
