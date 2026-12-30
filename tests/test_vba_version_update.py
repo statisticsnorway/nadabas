@@ -34,9 +34,9 @@ class VbaVersionUpdateTests(unittest.TestCase):
             REPOSITORY_ROOT / "vba" / "modules" / "DbCreateTables.bas"
         ).read_text(encoding="utf-8-sig")
 
-    def test_release_source_is_version_6_02_015_without_test_override(self):
+    def test_release_source_is_version_6_02_016_without_test_override(self):
         self.assertIn(
-            'Private Const CURRENT_VERSION As String = "6.02.015"',
+            'Private Const CURRENT_VERSION As String = "6.02.016"',
             self.update_source,
         )
         self.assertIn(
@@ -191,7 +191,7 @@ class VbaVersionUpdateTests(unittest.TestCase):
             "Public Function AboutBuildDate() As String", 1
         )[1].split("End Function", 1)[0]
         self.assertIn(
-            'Private Const RELEASE_DATE_ISO As String = "2026-12-12"',
+            'Private Const RELEASE_DATE_ISO As String = "2026-12-30"',
             self.update_source,
         )
         self.assertEqual(about_date.strip(), "AboutBuildDate = RELEASE_DATE_ISO")
