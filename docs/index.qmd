@@ -18,7 +18,7 @@ testing in supported NADABAS installations.
 
 ## Start here
 
-- For stable downloads and instructions for invited pilot testers, see
+- For stable downloads and Windows Setup, see
   [installation and updates](operations/index.qmd).
 - [Getting started](developer-guide/getting-started.md) introduces the source
   layout and local validation workflow.

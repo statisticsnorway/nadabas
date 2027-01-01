@@ -222,9 +222,9 @@ Workbook > Encrypt with Password** to set a new one, then save and reopen
 the file. Office permissions still govern access to the file. Previously
 distributed copies require separate handling.
 
-File passwords control access to individual workbooks. The pilot's signed
+File passwords control access to individual workbooks. The signed
 release record and Office publisher checks verify the NADABAS add-in before
-it is used. See the [compact workbook pilot](../operations/index.qmd#compact-workbook-pilot-for-invited-testers).
+it is used. See the [release verification guide](../operations/index.qmd#verify-official-release-files).
 
 ## Convert registered workbooks to XLSB
 

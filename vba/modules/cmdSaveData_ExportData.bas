@@ -678,7 +678,7 @@ Dim IncludeCell As Boolean
                                     Next rci
 
                                     For Each WhereDat In scanres.WhereCols
-                                       PutColumnStrict WhereDat.colname, Trim(WhereDat.value)
+                                       PutColumnStrict WhereDat.colname, Trim$(WhereDat.value)
                                     Next WhereDat
 
                                    TraceChange 0, GetColumn(scanres.ValuesField), CellValue, scanres

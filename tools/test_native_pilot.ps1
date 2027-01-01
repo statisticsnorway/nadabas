@@ -5,7 +5,8 @@ param(
     [Parameter(Mandatory)][string]$PreviousWorkbookReleaseDirectory,
     [Parameter(Mandatory)][string]$PreviousSignedPayload,
     [Parameter(Mandatory)][string]$PreviousNativePayload,
-    [Parameter(Mandatory)][string]$Previous016Payload
+    [Parameter(Mandatory)][string]$Previous016Payload,
+    [Parameter(Mandatory)][string]$PreviousSetupPayload
 )
 $ErrorActionPreference = 'Stop'
 $dir = (Resolve-Path -LiteralPath $BuildDirectory).Path
@@ -16,7 +17,7 @@ $testProfile = Join-Path $dir 'test-profile'
 $root = Join-Path $testProfile 'installation'
 $scope = 'HKCU:\Software\NADABAS\NativePilotSmoke'
 $uninstall = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\NadabasNativePilotSmoke_is1'
-if ($record.packageVersion -ne '6.2.16.3' -or $record.vbaVersion -ne '6.02.016' -or $installer.Count -ne 1 -or
+if ($record.packageVersion -ne '6.2.19.1' -or $record.vbaVersion -ne '6.02.019' -or $installer.Count -ne 1 -or
     $record.smokeRoot -ne $root -or (Test-Path -LiteralPath $testProfile) -or
     (Test-Path -LiteralPath $scope) -or (Test-Path -LiteralPath $uninstall) -or
     @(Get-Process -Name EXCEL -ErrorAction SilentlyContinue).Count) { throw 'Use a fresh isolated test build with Excel closed.' }
@@ -66,37 +67,67 @@ foreach ($arch in 'x64','x86') {
     }
     Invoke-NativeFixture $setup $flags $true
     if ((Get-FileHash -LiteralPath (Join-Path $root 'AddIn\NADABAS.xlam')).Hash -ne $record.workbookSha256) {
-        throw 'The bundled signed 6.02.016 workbook was not activated.'
+        throw 'The bundled signed 6.02.019 workbook was not activated.'
     }
     $entry = Get-ItemProperty -LiteralPath $options
     if ($entry.OPEN -ne 'unrelated.xll' -or $entry.OPEN1 -ne $direct -or $entry.OPEN2) { throw 'Unexpected Excel registration.' }
     if ($arch -eq 'x64') {
-        & $probe $root $release
+        & $probe $root
+        if ($LASTEXITCODE) { throw 'Setup and recovery checks failed.' }
+        # A PC already on 6.02.018 through the signed 6.2.16.3 updater.
+        $journal = Join-Path $root 'workbook-updates\state'
+        foreach ($item in 'Nadabas.NativeUpdate.exe','Nadabas.NativeUpdate.exe.config','Chaos.NaCl.dll') {
+            Copy-Item -LiteralPath (Join-Path $PreviousSetupPayload $item) -Destination (Join-Path $root "native\$item") -Force
+        }
+        Copy-Item -LiteralPath (Join-Path $PreviousSetupPayload 'bundled\NADABAS.xlam') -Destination (Join-Path $root 'native\NADABAS.xlam') -Force
+        Copy-Item -LiteralPath (Join-Path $PreviousSetupPayload 'NADABAS.xlam') -Destination $root -Force
+        Copy-Item -LiteralPath (Join-Path $dir 'payload\NADABAS.xlam') -Destination (Join-Path $root 'AddIn\NADABAS.xlam') -Force
+        [IO.File]::WriteAllText($journal, '6.02.018|6.02.017|||6.02.015|0')
+        Invoke-NativeFixture $setup $flags $true
+        if ((Get-FileHash -LiteralPath (Join-Path $root 'AddIn\NADABAS.xlam')).Hash -ne $record.workbookSha256 -or
+            [IO.File]::ReadAllText($journal) -ne '6.02.019|6.02.018|||6.02.015|0') { throw 'The 6.2.16.3 upgrade failed.' }
+        Invoke-NativeFixture $setup $flags $true
+        Write-Output 'Verified 6.2.16.3 with 6.02.018, block retention and repair.'
+        # Rehearse the historical download with its own signed binaries on an independent copy.
+        $prior = New-Item -ItemType Directory -Path (Join-Path $testProfile 'previous')
+        $priorNative = New-Item -ItemType Directory -Path (Join-Path $prior.FullName 'native')
+        $priorActive = New-Item -ItemType Directory -Path (Join-Path $prior.FullName 'AddIn')
+        foreach ($item in 'Nadabas.NativeUpdate.exe','Nadabas.NativeUpdate.exe.config','Chaos.NaCl.dll') {
+            Copy-Item -LiteralPath (Join-Path $PreviousSetupPayload $item) -Destination $priorNative.FullName
+        }
+        Copy-Item -LiteralPath (Join-Path $PreviousSetupPayload 'bundled\NADABAS.xlam') -Destination $priorNative.FullName
+        Copy-Item -LiteralPath (Join-Path $PreviousSetupPayload 'bundled\NADABAS.xlam') -Destination $priorActive.FullName
+        Copy-Item -LiteralPath (Join-Path $PreviousSetupPayload 'NADABAS.xlam') -Destination $prior.FullName
+        & $probe $prior.FullName $release
         if ($LASTEXITCODE) { throw 'Native updater probe failed.' }
         # A signed 6.2.16.1 installation with the supervised 017 trial already active.
         foreach ($item in 'Nadabas.NativeUpdate.exe','Nadabas.NativeUpdate.exe.config','Chaos.NaCl.dll') {
             Copy-Item -LiteralPath (Join-Path $Previous016Payload $item) -Destination (Join-Path $root "native\$item") -Force
         }
         $journal = Join-Path $root 'workbook-updates\state'
+        Copy-Item -LiteralPath (Join-Path $Previous016Payload 'bundled\NADABAS.xlam') -Destination (Join-Path $root 'native\NADABAS.xlam') -Force
+        Copy-Item -LiteralPath (Join-Path $Previous016Payload 'NADABAS.xlam') -Destination $root -Force
+        Copy-Item -LiteralPath (Join-Path $release 'NADABAS.xlam') -Destination (Join-Path $root 'AddIn\NADABAS.xlam') -Force
         $previousState = '6.02.017|6.02.014|||6.02.015|0'
         [IO.File]::WriteAllText($journal, $previousState)
         Invoke-NativeFixture $setup $flags $true
         if ((Get-FileHash -LiteralPath (Join-Path $root 'AddIn\NADABAS.xlam')).Hash -ne
-            (Get-FileHash -LiteralPath (Join-Path $release 'NADABAS.xlam')).Hash -or
-            [IO.File]::ReadAllText($journal) -ne $previousState) {
-            throw 'Setup downgraded the supervised trial.'
+            $record.workbookSha256 -or
+            [IO.File]::ReadAllText($journal) -ne '6.02.019|6.02.017|||6.02.015|0') {
+            throw 'Setup did not upgrade 6.02.017 correctly.'
         }
         Write-Output 'Verified migration from signed 6.2.16.1 with 6.02.017 already installed.'
         # Reproduce the 6.2.14.6 native installation with the previous prerelease blocked.
         foreach ($item in 'Nadabas.NativeUpdate.exe','Nadabas.NativeUpdate.exe.config','Chaos.NaCl.dll') {
             Copy-Item -LiteralPath (Join-Path $PreviousNativePayload $item) -Destination (Join-Path $root "native\$item") -Force
         }
+        Copy-Item -LiteralPath (Join-Path $PreviousNativePayload 'NADABAS.xlam') -Destination $root -Force
         Remove-Item -LiteralPath (Join-Path $root 'native\NADABAS.xlam')
         Copy-Item -LiteralPath (Join-Path $root 'NADABAS.xlam') -Destination (Join-Path $root 'AddIn\NADABAS.xlam') -Force
         [IO.File]::WriteAllText((Join-Path $root 'workbook-updates\state'),'6.02.014||||6.02.015|0')
         Invoke-NativeFixture $setup $flags $true
         if ((Get-FileHash -LiteralPath (Join-Path $root 'AddIn\NADABAS.xlam')).Hash -ne $record.workbookSha256 -or
-            [IO.File]::ReadAllText((Join-Path $root 'workbook-updates\state')) -ne '6.02.016|6.02.014|||6.02.015|0') {
+            [IO.File]::ReadAllText((Join-Path $root 'workbook-updates\state')) -ne '6.02.019|6.02.014|||6.02.015|0') {
             throw 'The native upgrade failed.'
         }
         Invoke-NativeFixture $setup $flags $true
@@ -109,4 +140,4 @@ foreach ($arch in 'x64','x86') {
 }
 if (Test-Path -LiteralPath $uninstall) { throw 'Test uninstall entry remains.' }
 Remove-Item -LiteralPath 'HKCU:\Software\NADABAS\NativePilotSmoke' -Recurse
-Write-Output 'Native pilot rehearsal passed.'
+Write-Output 'NADABAS installer rehearsal passed.'

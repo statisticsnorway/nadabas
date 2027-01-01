@@ -1,4 +1,4 @@
-"""Prepare the version and About date of a signed workbook update on a copy."""
+"""Prepare the 6.02.019 workbook update on a copy."""
 
 import argparse
 import hashlib
@@ -8,27 +8,43 @@ from pathlib import Path
 
 from tools import import_vba
 
-BASE = "34756EF3706C6EB40C1B5F6CCF81F673376508289AB842C165D9FE03FF846A30"
+BASE = "6F74863A94D30CF1AFDB843D978C40A0AF245383F783AD16039FFF533B9F3A65"
 ROOT = Path(__file__).resolve().parents[1] / "vba"
 
 
-def previous_module(code):
-    if code.count('"6.02.018"') != 1 or code.count('"2027-01-01"') != 1:
-        raise ValueError("Expected the reviewed 6.02.018 declarations")
-    return code.replace('"6.02.018"', '"6.02.017"').replace(
-        '"2027-01-01"', '"2026-12-30"'
-    )
-
-
-def verify_saved(book, source):
-    project = import_vba._get_unprotected_project(book)
+def changed_components(project, sources):
+    # Signed releases may predate changes across several related modules.
+    # Compare the full project and leave form designers and references intact.
+    existing = import_vba._project_components(project)
+    actions = import_vba.plan_import(sources, existing)
+    if any(a.operation != "replace-code" for a in actions):
+        raise RuntimeError("Unexpected component layout in the signed template")
+    names = {s.name.casefold() for s in sources}
+    unexpected = [
+        c.name
+        for c in existing
+        if c.component_type != 100 and c.name.casefold() not in names
+    ]
+    if unexpected:
+        raise RuntimeError("Untracked VBA components: " + ", ".join(unexpected))
     normalize = import_vba._normalise_vba_identifier_case
-    for item in (source, import_vba.parse_source(ROOT / "modules/NativeUpdate.bas")):
-        module = project.VBComponents.Item(item.name).CodeModule
-        if normalize(import_vba._code_module_text(module)) != normalize(
-            item.code.rstrip()
-        ):
-            raise RuntimeError("Unexpected saved VBA for " + item.name)
+    changed = []
+    for action in actions:
+        source = action.source
+        module = project.VBComponents.Item(source.name).CodeModule
+        actual = import_vba._code_module_text(module)
+        if normalize(actual) != normalize(source.code.rstrip()):
+            changed.append(action)
+    return changed
+
+
+def verify_saved(book, sources):
+    project = import_vba._get_unprotected_project(book)
+    changed = changed_components(project, sources)
+    if changed:
+        raise RuntimeError(
+            "Saved VBA differs in " + ", ".join(a.source.name for a in changed)
+        )
     if not book.IsAddin:
         raise RuntimeError("Expected an add-in")
 
@@ -44,12 +60,9 @@ def main():
     args = parser.parse_args()
     template, output = args.template.resolve(), args.output.resolve()
     if hashlib.sha256(template.read_bytes()).hexdigest().upper() != BASE:
-        raise ValueError("Expected the approved 6.02.017 workbook")
+        raise ValueError("Expected the approved 6.02.018 workbook")
     if output.exists() or output.name != "NADABAS.xlam":
         raise ValueError("Choose a new NADABAS.xlam output")
-    source = import_vba.parse_source(ROOT / "modules/InterfaceVersionUpdate.bas")
-    expected = import_vba._normalise_vba_identifier_case(source.code.rstrip())
-    previous = previous_module(expected)
     excel = win32com.client.DispatchEx("Excel.Application")
     if excel.Visible or excel.Workbooks.Count:
         raise RuntimeError("Expected a separate Excel process")
@@ -71,19 +84,20 @@ def main():
             excel, template if args.dry_run else output, read_only=args.dry_run
         )
         project = import_vba._get_unprotected_project(book)
-        component = project.VBComponents.Item(source.name)
-        normalize = import_vba._normalise_vba_identifier_case
-        if normalize(import_vba._code_module_text(component.CodeModule)) != previous:
-            raise RuntimeError("Unexpected differences from the signed workbook")
-        print("Verified version and About date change", flush=True)
+        sources = import_vba.discover_sources(ROOT)
+        actions = changed_components(project, sources)
+        print("Checked", len(sources), "components. Changes:", len(actions), flush=True)
+        print(", ".join(a.source.name for a in actions), flush=True)
         if args.dry_run:
             return
-        import_vba._replace_component_code(component, source.code)
+        import_vba._repair_and_validate_references(project)
+        import_vba._apply_actions(project, actions)
+        verify_saved(book, sources)
         book.Save()
         book.Close(False)
         book = None
         book = import_vba._open_excel_workbook(excel, output, read_only=True)
-        verify_saved(book, source)
+        verify_saved(book, sources)
     finally:
         if book is not None:
             book.Close(False)
@@ -93,7 +107,7 @@ def main():
             if base.read(part) != result.read(part):
                 raise RuntimeError("Ribbon changed")
     print(
-        "Verified 6.02.018, update button and both ribbons. Check the signature separately."
+        "Verified all VBA components and both ribbons. Check the signature separately."
     )
 
 

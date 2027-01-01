@@ -3,7 +3,7 @@ param(
     [Parameter(Mandatory)][string]$Workbook,
     [Parameter(Mandatory)][string]$Compiler,
     [Parameter(Mandatory)][string]$Output,
-    [ValidateSet('1.1.1','1.1.3','6.2.13.1','6.2.14.1','6.2.14.2','6.2.14.4','6.2.14.5','6.2.16.3','6.2.15.1')][string]$PackageVersion = '6.2.15.1',
+    [ValidateSet('1.1.1','1.1.3','6.2.13.1','6.2.14.1','6.2.14.2','6.2.14.4','6.2.14.5','6.2.19.1','6.2.15.1')][string]$PackageVersion = '6.2.19.1',
     [string]$BundledWorkbook,
     [string]$WorkbookReleaseDirectory,
     [string]$Pilot110Payload,
@@ -15,8 +15,8 @@ $ErrorActionPreference = 'Stop'
 $repo = Split-Path $PSScriptRoot
 $publisher = 'A70F7882B2F9F5C6D23A22C8AEC70211854B9EAF'
 $digest = 'B51B3689F3391A6951DCB01533D93636BB9EC860FC6ECBE785C070E55EE6789A'
-$native = $PackageVersion -eq '6.2.16.3'
-if ($native -ne [bool]$BundledWorkbook) { throw 'Only Setup 6.2.16.3 requires -BundledWorkbook with the approved 6.02.016 file.' }
+$native = $PackageVersion -eq '6.2.19.1'
+if ($native -ne [bool]$BundledWorkbook) { throw 'Only Setup 6.2.19.1 requires -BundledWorkbook with the approved 6.02.019 file.' }
 $repair = $native -or $PackageVersion -eq '6.2.14.5'
 $compact = $repair -or $PackageVersion -eq '6.2.14.4'
 $passwordFix = $compact -or $PackageVersion -in @('6.2.14.1','6.2.14.2')
@@ -24,6 +24,10 @@ $automatic = $compact -or $PackageVersion -in @('6.2.14.2','6.2.15.1')
 $workbook015 = $PackageVersion -eq '6.2.15.1'
 $workbookVersion = if ($passwordFix) { '6.02.014' } else { '6.02.013' }
 if ($passwordFix) { $digest = 'ECF7EC366ED57DAD04B5B1B2A8BBD7FF1B8AED7ED8876A14A2545352DEB34A08' }
+if ($native) {
+    $workbookVersion = '6.02.018'
+    $digest = '6F74863A94D30CF1AFDB843D978C40A0AF245383F783AD16039FFF533B9F3A65'
+}
 if ($workbook015) {
     $workbookVersion = '6.02.015'
     $digest = 'B7C2C0CF38EC66BFCF8220CE86DDB06D3870D6149DE7EA63A3281FED4756402F'
@@ -58,10 +62,14 @@ if ($native) {
     $deployment = Get-Content -Raw -LiteralPath (Join-Path $repo 'dotnet/src/Nadabas.NativeUpdate/NativeDeployment.cs')
     if ($deployment -notmatch 'const string BundledDigest = "([A-F0-9]{64})";') { throw 'Missing native workbook approval.' }
     $bundledDigest = $Matches[1]
-    if ((Get-FileHash -LiteralPath $BundledWorkbook).Hash -ne $bundledDigest) { throw 'Unapproved 6.02.016 workbook.' }
+    if ((Get-FileHash -LiteralPath $BundledWorkbook).Hash -ne $bundledDigest) { throw 'Unapproved 6.02.019 workbook.' }
     Assert-Publisher $BundledWorkbook
+    if ($deployment -notmatch 'const string BundledVersion = "6\.02\.019";' -or
+        -not $deployment.Contains('const string BaselineDigest = "' + $digest + '";')) {
+        throw 'Installer and update helper do not agree on the workbook versions.'
+    }
 }
-if ($repair) {
+if ($repair -and -not $native) {
     if (-not $WorkbookReleaseDirectory) { throw 'This Setup requires the published compact pilot release directory.' }
     $releasePath = (Resolve-Path -LiteralPath $WorkbookReleaseDirectory).Path
     & dotnet run --project (Join-Path $repo 'dotnet/tools/Nadabas.FeedSigning') -c Release -p:RestoreLockedMode=true "-p:WorkbookTrial017=$native" -- verify-pilot-approval $releasePath
@@ -168,7 +176,7 @@ $records = foreach ($variant in @('smoke','package')) {
     $product = if ($distribution) { 'NADABAS' } else { 'NADABAS-Framework' }
     $file = "${prefix}$product-$PackageVersion-Setup.exe"
     if ($signedSetup) {
-        $variantOptions += '/Snadabas_pilot=$q' + (Resolve-Path -LiteralPath $SignTool).Path + '$q sign /sha1 ' + $publisher + ' /s My /fd SHA256 /tr ' + $timestamp + ' /td SHA256 $f'
+        $variantOptions += '/Snadabas_setup=$q' + (Resolve-Path -LiteralPath $SignTool).Path + '$q sign /sha1 ' + $publisher + ' /s My /fd SHA256 /tr ' + $timestamp + ' /td SHA256 $f'
     } else { $variantOptions += '/DUnsignedBuild' }
     & $Compiler @options @variantOptions (Join-Path $repo 'dotnet/packaging/framework-pilot.iss') | Tee-Object -Variable compilerLog | Out-Host
     if ($LASTEXITCODE) { throw "Inno compilation failed ($variant)." }
@@ -180,7 +188,7 @@ $records = foreach ($variant in @('smoke','package')) {
     [pscustomobject]@{ variant=$variant; file=$installer; sha256=(Get-FileHash $installer).Hash; bytes=(Get-Item $installer).Length }
 }
 [ordered]@{ packageVersion=$PackageVersion
-    vbaVersion=if ($native) { '6.02.016' } else { $workbookVersion }
+    vbaVersion=if ($native) { '6.02.019' } else { $workbookVersion }
     workbookSha256=if ($native) { $bundledDigest } else { $digest }
     recoverySha256=if ($native) { $digest }
     updateHelperSha256=$helperHash; sourceCommit=$approvedRevision; compilerVersion=$compilerVersion
@@ -188,4 +196,4 @@ $records = foreach ($variant in @('smoke','package')) {
     x64Sha256=if (-not $native) { (Get-FileHash -LiteralPath (Join-Path $payload 'x64.xll')).Hash }
     signed=[bool]$SignTool; smokeRoot=$smokeRoot; installers=@($records) } |
     ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $outputDir 'build-record.json') -Encoding utf8
-Write-Output "Framework pilot and isolated test installer prepared in $outputDir"
+Write-Output "NADABAS Setup and isolated test installer prepared in $outputDir"

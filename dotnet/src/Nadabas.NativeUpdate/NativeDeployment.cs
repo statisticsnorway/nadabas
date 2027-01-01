@@ -4,15 +4,24 @@ namespace Nadabas.PackageUpdate;
 // remain independent of this copy, including after interrupted replacements.
 internal sealed partial class WorkbookPilotStore
 {
+#if NADABAS_DISCOVERY
+    internal const string NativeBaseline = "6.02.018";
+    internal const string BaselineDigest = "6F74863A94D30CF1AFDB843D978C40A0AF245383F783AD16039FFF533B9F3A65";
+    internal const string BundledVersion = "6.02.019";
+    internal const string BundledDigest = "758453C63384C9849115DC08652AB6738EA7EB11D9FFB39E59A0D0CB3AAA2575";
+#else
     internal const string NativeBaseline = "6.02.014";
     internal const string BaselineDigest = "ECF7EC366ED57DAD04B5B1B2A8BBD7FF1B8AED7ED8876A14A2545352DEB34A08";
     internal const string BundledVersion = "6.02.016";
     internal const string BundledDigest = "404F970BA7DD61E674AE1CA9D0FD1C823EF3A78AE8EBF1A4154F4005C6EF2139";
+#endif
+    private const string Legacy014 = "ECF7EC366ED57DAD04B5B1B2A8BBD7FF1B8AED7ED8876A14A2545352DEB34A08";
+    private const string Legacy016 = "404F970BA7DD61E674AE1CA9D0FD1C823EF3A78AE8EBF1A4154F4005C6EF2139";
     private const string PreviousPilotDigest = "B7C2C0CF38EC66BFCF8220CE86DDB06D3870D6149DE7EA63A3281FED4756402F";
 
     internal static bool IsApprovedWorkbook(string digest) =>
         digest == BaselineDigest || digest == BundledDigest || digest == PreviousPilotDigest ||
-        digest == WorkbookPilotApproval.Hash;
+        digest == WorkbookPilotApproval.Hash || digest == Legacy014 || digest == Legacy016;
 
 #if NADABAS_DISCOVERY
     private static void VerifyCatalogFor(string folder, FileStream proof, WorkbookRelease release)
@@ -39,7 +48,9 @@ internal sealed partial class WorkbookPilotStore
     {
         using var current = File.OpenRead(target);
         var digest = WorkbookRelease.Digest(Bytes(current, WorkbookRelease.MaxBytes));
-        if (state.Active == WorkbookPilotApproval.Version && digest == WorkbookPilotApproval.Hash)
+        if ((state.Active == WorkbookPilotApproval.Version && digest == WorkbookPilotApproval.Hash) ||
+            (state.Active == BundledVersion && digest == BundledDigest) ||
+            (state.Active == NativeBaseline && digest == BaselineDigest))
         {
             verifyPublisher(target);
             return;
@@ -149,7 +160,7 @@ internal sealed partial class WorkbookPilotStore
 
         if (operation == Operation.Install)
         {
-            // The published pilot and its cache are independent of this bundled copy.
+            // Published releases and their cache are independent of this bundled copy.
             if (state.Trial != "") state.Blocked = state.Trial;
             if (state.Active != version) state.Previous = state.Active;
         }

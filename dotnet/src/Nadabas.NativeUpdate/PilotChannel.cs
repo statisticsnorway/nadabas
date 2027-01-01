@@ -60,7 +60,7 @@ internal sealed class PilotChannel
         var items = (Publication[])serializer.ReadObject(data)!;
         var releases = items.Select(Candidate).OfType<PilotChannel>()
             .OrderByDescending(r => Version.Parse(r.Number)).ToList();
-        if (releases.Count == 0) throw new IOException("No complete pilot publication.");
+        if (releases.Count == 0) throw new IOException("No complete workbook release.");
         return pin == null ? releases[0] :
             releases.FirstOrDefault(r => PackageRules.Normalize(r.Number) == PackageRules.Normalize(pin)) ?? releases[0];
     }

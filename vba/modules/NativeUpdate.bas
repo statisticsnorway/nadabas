@@ -1,4 +1,3 @@
-Attribute VB_Name = "NativeUpdate"
 Option Explicit
 Option Private Module
 

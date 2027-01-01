@@ -14,7 +14,7 @@ repositories, please report it to us using the [GitHub Private vulnerability rep
 ## Release verification
 
 See the [public verification instructions](docs/operations/index.qmd#verify-official-release-files)
-for Windows Setup and the compact workbook pilot. The
+for Windows Setup and managed workbook updates. The
 [release verification decision](docs/decisions/0003-verifiable-releases.qmd)
 describes SSH source approval, Ed25519 update signatures, and Windows and
 Office publisher checks.

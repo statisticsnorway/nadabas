@@ -1,8 +1,8 @@
 # Install and update NADABAS for Excel
 
-Use these instructions if your organization provides NADABAS Setup 6.2.16.3.
-If you already have this setup version, go straight to **Update NADABAS**.
-You do not need to run Setup again for a workbook update.
+NADABAS Setup 6.2.19.1 installs workbook 6.02.019 and a separate updater.
+If your organization already installed this version, go straight to
+**Update NADABAS**. Future workbook updates do not require another installer.
 
 ## Install once
 
@@ -12,7 +12,7 @@ You do not need to run Setup again for a workbook update.
    Windows account. Follow the prompts. If your organization blocks the
    installer or the add-in, contact IT. Keep Office security settings in place.
 3. Open Excel, choose **Blank workbook** and select **NADABAS > About** to
-   see the installed workbook version.
+   confirm version **6.02.019** or a newer installed version.
 
 ## Update NADABAS
 
@@ -28,6 +28,9 @@ does not start a check. To check now, choose **Check for updates** in the
 - Choose **Skip update** to skip only this version. You can still install
   it later using **Check for updates**.
 - Close the prompt to decide later.
+
+If you cancel a database save or a write fails, check the affected data
+before retrying. Earlier changes may already have been saved.
 
 If you cannot reach GitHub, keep working with the installed version and
 try again later. You do not need to download any files yourself.

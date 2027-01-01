@@ -103,15 +103,9 @@ No remote revocation service or runtime editable trust file is introduced.
 - Windows publisher verification, Excel startup, restart, unsaved work,
   other Excel sessions, upgrade and explicit recovery are exercised.
 
-The TLS transport test runs the actual HTTP client against an ephemeral local
-TLS server while retaining the approved logical GitHub URLs. Certificate pinning
-and address routing exist only in the test. The test downloads fixture bytes.
-An actual GitHub release download and Office acceptance require signed release
-artifacts and remain separate acceptance steps.
-
-For desktop acceptance launched from Codex, use an ordinary Windows session
-for staging and installation and verify the physical cache location. The
-packaged Codex process can see a different LocalCache and registry view.
+Verify published artifacts from the intended distribution channel in an
+ordinary Windows user session before wider deployment. Confirm that Excel
+uses the same registered path and update cache as the installer.
 
 References:
 

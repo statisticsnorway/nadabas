@@ -1,7 +1,7 @@
-; The native pilot registers the signed XLAM directly. Earlier pilots use the XLL.
+; Direct registration loads only the signed XLAM. Older installers used an XLL.
 #define FrameworkPilot
 #define FrameworkVbaHandoff
-#if PackageVersion == "6.2.16.3"
+#if PackageVersion == "6.2.19.1"
   #define NativePilot
 #endif
 #if (PackageVersion == "6.2.14.4") || (PackageVersion == "6.2.14.5") || defined(NativePilot)
@@ -12,7 +12,9 @@
 #endif
 #define Pilot013WorkbookHash "B51B3689F3391A6951DCB01533D93636BB9EC860FC6ECBE785C070E55EE6789A"
 #define Pilot014WorkbookHash "ECF7EC366ED57DAD04B5B1B2A8BBD7FF1B8AED7ED8876A14A2545352DEB34A08"
-#if PackageVersion == "6.2.15.1"
+#ifdef NativePilot
+  #define PilotWorkbookHash "6F74863A94D30CF1AFDB843D978C40A0AF245383F783AD16039FFF533B9F3A65"
+#elif PackageVersion == "6.2.15.1"
   #define PilotWorkbookHash "B7C2C0CF38EC66BFCF8220CE86DDB06D3870D6149DE7EA63A3281FED4756402F"
 #elif (PackageVersion == "6.2.14.1") || (PackageVersion == "6.2.14.2") || defined(CompactPilot)
   #define PilotWorkbookHash Pilot014WorkbookHash
@@ -74,7 +76,8 @@ SetupLogging=yes
 #ifdef SmokeTest
 SetupMutex=NADABAS Framework Installer Smoke-setup
 #else
-SetupMutex=NADABAS Framework Pilot-setup
+; Also lock the old Setup identity during upgrades.
+SetupMutex=NADABAS for Excel-setup,NADABAS Framework Pilot-setup
 #endif
 OutputDir={#PackageOutput}
 #ifdef ExcelDistribution
@@ -87,7 +90,7 @@ WizardSmallImageFile=assets\nadabas.png
 Compression=lzma2
 SolidCompression=yes
 #ifndef UnsignedBuild
-SignTool=nadabas_pilot
+SignTool=nadabas_setup
 SignedUninstaller=yes
 #endif
 [Files]

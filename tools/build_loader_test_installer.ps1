@@ -91,8 +91,12 @@ try {
     New-Item -ItemType Directory -Path (Join-Path $payload 'updater') | Out-Null
     Copy-Item -LiteralPath $SignedPackageUpdater -Destination (Join-Path $payload 'updater/Nadabas.PackageUpdate.exe')
     Copy-Item -LiteralPath $SignedLoader -Destination (Join-Path $payload 'Nadabas.Loader.Test.xll')
-    $guide = if ($ProductionCandidate) { 'NADABAS-USERGUIDE.txt' } else { 'LOADER-TESTGUIDE.txt' }
-    Copy-Item -LiteralPath (Join-Path $repo ('dotnet/packaging/' + $guide)) -Destination (Join-Path $payload 'TESTGUIDE.txt')
+    $guide = Join-Path $payload 'TESTGUIDE.txt'
+    if ($ProductionCandidate) {
+        Copy-Item -LiteralPath (Join-Path $repo 'dotnet/packaging/NADABAS-USERGUIDE.txt') -Destination $guide
+    } else {
+        Set-Content -LiteralPath $guide -Encoding ascii -Value 'Internal NADABAS development build. Do not use production workbooks or databases.'
+    }
     # Inno embeds file data, not Zone.Identifier. This package is intentionally
     # signed; no blanket Unblock-File or Office security modification is used.
     foreach ($slot in @('slot-a', 'slot-b')) {

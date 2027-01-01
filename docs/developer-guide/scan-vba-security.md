@@ -59,7 +59,7 @@ handles VBA line continuations and string constants declared in the same
 component. Diagnostics redact literal values. Empty values and passwords
 provided by users are valid. The existing CI scan and the local pre-commit
 hook run this check on exported VBA. Review computed values and inspect the
-actual XLAM when preparing a release. The pilot's release record and Office
+actual XLAM when preparing a release. The signed release record and Office
 publisher checks verify the distributed add-in. User-chosen passwords protect
 individual workbook files.
 

@@ -2,57 +2,32 @@
 title: Operations and administration
 ---
 
-::: {.callout-important title="Release baseline"}
-Download the [latest stable NADABAS release](https://github.com/statisticsnorway/nadabas/releases/latest)
-for ordinary use. On 16 December 2026, GitHub listed `V.6.02.013` as Latest.
-For older releases, consult the versioned records, such as the
-[6.02.005 installation record](release-6.02.005.qmd).
-:::
+For public downloads, use the [latest stable NADABAS release](https://github.com/statisticsnorway/nadabas/releases/latest).
+If your organization provides the signed **NADABAS for Excel** installer,
+follow the steps below. Use one installation method on each PC.
 
-For an IT assessment of rollout, network access and update controls, see
-[evaluating automatic updates for deployment](update-deployment.qmd).
+## Install and update NADABAS for Excel
 
-## Compact workbook pilot for invited testers
+1. Use desktop Excel 2016 or later on Windows with .NET Framework 4.8.
+   Save your work and close all Excel windows.
+2. [Verify the installer](#verify-official-release-files) and run Setup with
+   your normal Windows account. Contact IT if Windows or Office blocks it.
+3. Open Excel and check the installed version under **NADABAS > About**.
 
-Ask your coordinator for the signed `NADABAS-6.2.14.4-Setup.exe`. One package
-supports both 32-bit and 64-bit Excel and requires .NET Framework 4.8. If the
-prerequisite is missing, Setup offers Microsoft's download page. Local IT can
-provide it offline.
+Excel loads the add-in directly. A separate updater checks after interactive
+Setup and at Windows sign-in, at most once every six hours when enabled.
+To check immediately, choose **Check for updates** in the **Administration**
+group of the **NADABAS** tab.
 
-1. Save your work, close Excel, and run Setup. Open Excel and verify **6.02.014**
-   under **NADABAS > About**.
-2. Wait for the update notification or select **Check for updates**. Excel
-   uses the signed files from the
-   [compact workbook pilot pre-release](https://github.com/statisticsnorway/nadabas/releases/tag/compact-workbook-pilot-02).
-   The coordinator's Setup is the only file you need to obtain yourself.
-3. Save your work and close other Excel sessions. Select **Restart Excel and
-   update NADABAS**. When Excel reopens, verify **6.02.015** in **About**.
-4. To go back, save your work and close every Excel window. Choose **Restore
-   NADABAS** in the Windows Start menu. Reopen Excel and verify **6.02.014**
-   in **About**. Restore pauses pilot updates.
+- Choose **OK** to accept a verified update. Save your work, close all Excel
+  windows normally and wait for confirmation. Reopen Excel and check **About**.
+- Choose **Skip update** to skip that version. You can request it again with
+  **Check for updates**. Close the prompt to decide later.
+- To restore a previous version, close Excel and use **Start > NADABAS >
+  Restore NADABAS**. This works offline and pauses further updates. It does
+  not restore your workbooks or database.
 
-Use test copies of both the workbook and database. The two pilot PCs still
-need to confirm download, restart, load/save, and recovery in desktop Excel.
-The [pilot operator procedure at the release tag](https://github.com/statisticsnorway/nadabas/blob/compact-workbook-pilot-02/dotnet/packaging/COMPACT-WORKBOOK-PILOT.md)
-records the build and verification steps for this pre-release.
-
-## Help someone through the pilot
-
-Use the [pilot steps above](#compact-workbook-pilot-for-invited-testers) when
-someone asks for help. Confirm that they were invited and received Setup from
-the coordinator. Before continuing, ask them to read the version in
-**NADABAS > About**.
-
-| What the tester sees | What to tell them |
-| --- | --- |
-| **6.02.014** and no update message | In Excel, choose **Check for updates**. If a message says updates are paused or unavailable, tell the coordinator or IT what it says. |
-| An update is ready while work is open | They can finish their work first. Save, close other Excel windows, then choose **Restart Excel and update NADABAS**. |
-| **6.02.015** in **About** after restart | Use the supplied test workbook and test database to load and save. Tell the coordinator how it went. |
-| Excel will not start, or the NADABAS ribbon is missing after the update | Close Excel, choose **Restore NADABAS** in Windows Start, reopen Excel, and check **About**. Contact IT if the ribbon or version is still missing. |
-| Windows or Office blocks Setup or the add-in | Give the message to local IT so they can check the approved publisher and the office's security settings. |
-
-When reporting an issue, include the step, the NADABAS version if visible and
-the exact message. Share those details through your support channel.
+For network and policy requirements, see [Deploy NADABAS updates on Windows](update-deployment.qmd).
 
 ## Verify official release files
 
@@ -62,26 +37,10 @@ signature and that the verified signer matches the approved publisher for the
 release. An organisation can confirm the expected publisher through its IT
 team. See the [release verification decision](../decisions/0003-verifiable-releases.qmd).
 
-To independently verify the compact pilot update, put both `NADABAS.xlam`
-and `workbook-v1.txt` from the
-[pilot pre-release](https://github.com/statisticsnorway/nadabas/releases/tag/compact-workbook-pilot-02)
-in the same folder outside the checkout. Use the project's reviewed source
-for the release and a public verification key you trust through the signed
-updater or independently confirmed release information.
-
-From the repository root, run the following on Windows with the .NET 10 SDK.
-When prompted, enter the folder that contains the two pilot files.
-
-```powershell
-Set-Location dotnet
-dotnet run --project tools/Nadabas.FeedSigning -c Release -- verify-workbook (Read-Host 'Pilot asset folder')
-```
-
-The expected result is `Verified workbook release 6.02.015`. This checks the
-Ed25519 signatures, the recorded workbook length and SHA-256, and the approved
-Office publisher. The verifier reads the public verification keys bundled
-with the checkout and requires no signing credentials. If verification fails,
-get a fresh copy through the coordinator or contact IT before using the update.
+The updater verifies the signed release record and the exact workbook bytes
+before installation. The signed Windows catalog provides publisher evidence
+on PCs without an Office signature provider. Let the updater apply these files.
+Keep the installed version if verification fails and contact your IT team.
 
 ## Legacy VBA installation package
 
@@ -139,8 +98,8 @@ updates the local mirror.
 Publish approved stable releases as **Latest** in `statisticsnorway/nadabas`
 so users and the legacy VBA version check can find them. The tag must contain
 the same numeric value as `InterfaceVersionUpdate.CURRENT_VERSION`, for example
-`v6.02.005`. The compact workbook pilot uses its fixed pre-release tag and
-leaves Latest pointing to the stable release.
+`v6.02.005`. Managed workbook updates use a separate pre-release channel and
+leave Latest pointing to the stable release.
 
 When a pull request from a branch whose name starts with `release_` is merged
 into `main`, the release workflow creates a draft release for the version in
@@ -149,8 +108,10 @@ merged commit, but it does not build, attach, sign, or publish release files.
 
 Attach only reviewed and signed release artifacts. The GitHub release supplies
 the public version number used by the VBA check. A maintainer must update and
-test `CURRENT_VERSION` for every new release. Keep the production version check
+test `CURRENT_VERSION` for every new release. Keep the legacy version check
 on GitHub's latest-release API.
+
+[]{#a-downloaded-add-in-is-blocked-by-windows}
 
 ## A downloaded add-in from the legacy package is blocked by Windows
 

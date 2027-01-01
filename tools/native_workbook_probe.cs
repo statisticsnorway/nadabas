@@ -88,11 +88,52 @@ internal static class NativeWorkbookProbe
         }
     }
 
+    private static void CheckSetup(Assembly assembly, string root)
+    {
+        const string recovery = "6.02.018", current = "6.02.019";
+        CheckButtons(assembly, "6.02.020");
+        CheckDiscovery(assembly);
+        var type = assembly.GetType("Nadabas.PackageUpdate.WorkbookPilotStore", true);
+        var operation = type.GetNestedType("Operation", BindingFlags.NonPublic);
+        var keys = assembly.GetType("Nadabas.ExcelStartup.FrameworkWorkbookUpdates", true)
+            .GetMethod("TrustedKeys", Static).Invoke(null, null);
+        var store = Activator.CreateInstance(type, Instance, null, new object[] { root, recovery, keys }, null);
+        var verify = (Action<string>)Delegate.CreateDelegate(typeof(Action<string>),
+            assembly.GetType("Nadabas.NativeUpdate.Program", true).GetMethod("VerifyPublisher", Static));
+        Func<string, Func<bool>, string> apply = (name, closed) => (string)type.GetMethod("Deploy", Instance)
+            .Invoke(store, new object[] { Enum.Parse(operation, name), closed, verify, true, null });
+        var target = Path.Combine(root, "AddIn", "NADABAS.xlam");
+        var state = Path.Combine(root, "workbook-updates", "state");
+        var original = File.ReadAllText(state);
+        var bundled = File.ReadAllBytes(Path.Combine(root, "native", "NADABAS.xlam"));
+        var baseline = File.ReadAllBytes(Path.Combine(root, "NADABAS.xlam"));
+        Func<byte[], bool> active = bytes => System.Linq.Enumerable.SequenceEqual(File.ReadAllBytes(target), bytes);
+        if (!original.StartsWith(current + "|", StringComparison.Ordinal) || !active(bundled))
+            throw new Exception("Setup did not activate its approved workbook.");
+        Reject(() => apply("Restore", () => false));
+        int tries = 0;
+        Reject(() => apply("Restore", () => ++tries == 1));
+        if (!active(bundled) || File.ReadAllText(state) != original)
+            throw new Exception("An open Excel session changed the installed version.");
+        using (var locked = new FileStream(state + ".new", FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            Reject(() => apply("Restore", () => true));
+        File.Delete(state + ".new");
+        if (!active(bundled) || File.ReadAllText(state) != original)
+            throw new Exception("An interrupted state write changed the active file.");
+        if (apply("Restore", () => true) != recovery || !active(baseline) || !File.ReadAllText(state).EndsWith("|1"))
+            throw new Exception("Offline restore failed.");
+        if (apply("Install", () => true) != current || !active(bundled))
+            throw new Exception("Reinstall failed.");
+        Console.WriteLine("Verified update prompt, catalog discovery, open Excel, interruption, restore and repair.");
+    }
+
     [STAThread]
     private static void Main(string[] args)
     {
-        string root = args[0], release = args[1];
+        string root = args[0];
         var assembly = Assembly.LoadFrom(Path.Combine(root, "native", "Nadabas.NativeUpdate.exe"));
+        if (args.Length == 1) { CheckSetup(assembly, root); return; }
+        string release = args[1];
         var type = assembly.GetType("Nadabas.PackageUpdate.WorkbookPilotStore", true);
         var operation = type.GetNestedType("Operation", BindingFlags.NonPublic);
         var keys = assembly.GetType("Nadabas.ExcelStartup.FrameworkWorkbookUpdates", true)

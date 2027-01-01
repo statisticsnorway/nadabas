@@ -7,7 +7,7 @@ date: 2026-12-16
 ## Status
 
 Proposed. This record describes controls used by the release tooling and the
-compact workbook pilot. Approval and acceptance for a stable rollout are
+managed workbook updater. Approval and acceptance for a stable rollout are
 release decisions.
 
 ## Context
@@ -29,12 +29,12 @@ credentials, private keys, and recovery material in controlled storage.
 | Control | What it verifies |
 | --- | --- |
 | SSH source approval | Release preparation verifies the exact source commit against independently approved signer keys. |
-| Ed25519 update signatures | The updater verifies signed release metadata and the exact update bytes using public keys in the signed client. For the compact pilot, the signed record includes the workbook version, length, and SHA-256 digest. |
-| Windows and Office publisher validation | The installer carries a Windows code signature. Before loading a pilot update, the client verifies the add-in signature under Windows trust policy and checks that the verified publisher matches the approved certificate. |
+| Ed25519 update signatures | The updater verifies signed release metadata and the exact update bytes using public keys in the signed client. For workbook updates, the signed record includes the workbook version, length, and SHA-256 digest. |
+| Windows and Office publisher validation | The installer carries a Windows code signature. The updater checks the approved publisher. A signed Windows catalog covers the release record on PCs without an Office signature provider. Excel still enforces Office policy. |
 
 [Ed25519 is specified in RFC 8032](https://www.rfc-editor.org/rfc/rfc8032.html).
 The [public verification instructions](../operations/index.qmd#verify-official-release-files)
-show how to check a pilot download without running Setup or opening Excel.
+describe how to check the installer signature before running Setup.
 
 ## Consequences
 

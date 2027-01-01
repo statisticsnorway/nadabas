@@ -41,11 +41,67 @@
 **/.codex_tmp/
 /.codex-build/
 /.codex-finalizer/
-# Keep generated Markdown drafts and reports in these ignored output folders.
-# AGENTS.md, SKILLS.md, DESIGN.md and documentation under docs/ stay versioned.
+
+# Local operator notes, manual test instructions and release handoffs.
+# Keep reusable tests, source manifests, public keys and user guides tracked.
 /artifacts/
 /outputs/
 /output/
+/local-only/
+/test-instructions/
+/test-reports/
+/pilot-notes/
+*.local
+[Pp][Rr]-*-PowerShell.txt
+/PowerShell.txt
+/Local-validation.md
+/Local-preflight.md
+/Verification.json
+[Tt]est-[Ii]nstructions*.md
+[Tt]est-[Ii]nstructions*.txt
+TEST-INSTRUCTIONS*.md
+TEST-INSTRUCTIONS*.txt
+[Pp]ilot-[Cc]hecklist*.md
+PILOT-CHECKLIST*.md
+/dotnet/packaging/*-PILOT.md
+/dotnet/packaging/*-ACCEPTANCE.md
+/dotnet/packaging/LOADER-TESTGUIDE.txt
+/dotnet/packaging/NATIVE-WORKBOOK-[0-9]*.md
+/dotnet/packaging/INSTALL-[0-9]*.md
+
+# Released files, Excel add-ins, database copies and temporary Office files.
+# Release approvals under dotnet/releases/ must remain visible.
+*.xla
+*.xlam
+*.xll
+*.xlsb
+*.xlsm
+*.accdb
+*.accde
+*.mdb
+*.laccdb
+*.ldb
+~$*
+*.exe
+*.msi
+*.msix
+*.dll
+*.pdb
+*.binlog
+*.trx
+workbook-v1.txt
+workbook-v1.cat
+source-verification.json
+
+# Private signing material. Never put keys or credentials in this checkout.
+*.pfx
+*.p12
+*.pvk
+*.dpapi
+*.snk
+*.key
+id_ed25519
+id_rsa
 
 
 # The section below is from the GitHub .gitignore template for Python:

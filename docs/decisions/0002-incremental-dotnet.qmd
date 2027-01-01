@@ -48,17 +48,11 @@ The implementation must provide:
 - Repair and uninstall flows that remove application components without deleting
   user workbooks or databases.
 
-Per-user versus machine-wide installation, packaging technology, update trigger,
-release hosting and the IT policy mechanism remain design decisions. An automatic
-update may still run an installer internally; the user should not have to repeat
-the manual installation procedure for each release. Existing Office security
-policy continues to apply.
-
-The next implementation milestone is an upgrade rehearsal between two explicitly
-identified test packages, including Excel-open deferral, failed-update recovery
-and IT-policy precedence. Production automatic download and installation follow
-package trust and upgrade acceptance checks. Database regression checks remain
-necessary before replacing the existing installer for users.
+The original decision left the deployment model open. The Windows installer
+now registers the workbook per user. A separate .NET Framework 4.8 process
+manages signed updates and recovery. Excel continues to enforce Office
+security policy. Distribution requires release approval and verification of
+database compatibility.
 
 ## Consequences
 
@@ -84,4 +78,4 @@ move to .NET with removal of Excel licensing or a cross-platform Excel client.
 
 This is a context-specific decision, not a universal rule that one repository
 is always preferable. See the [local setup guide](../developer-guide/dotnet-local-setup.md)
-and [component scope](../../dotnet/README.md).
+and [current Windows deployment guide](../operations/update-deployment.qmd).

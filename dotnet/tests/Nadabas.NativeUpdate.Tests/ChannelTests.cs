@@ -32,7 +32,7 @@ public sealed class ChannelTests : IDisposable
     private readonly byte[] secret;
     private readonly string[] keys;
     private readonly WorkbookPilotStore store;
-    private const string First = "6.02.018", Second = "6.02.019";
+    private const string First = "6.02.020", Second = "6.02.021";
     private string Active => Path.Combine(root, "AddIn", "NADABAS.xlam");
 
     public ChannelTests()

@@ -36,7 +36,7 @@ class VbaVersionUpdateTests(unittest.TestCase):
 
     def test_release_source_is_version_6_02_018_without_test_override(self):
         self.assertIn(
-            'Private Const CURRENT_VERSION As String = "6.02.018"',
+            'Private Const CURRENT_VERSION As String = "6.02.019"',
             self.update_source,
         )
         self.assertIn(
@@ -99,6 +99,9 @@ class VbaVersionUpdateTests(unittest.TestCase):
         self.assertEqual(self.update_source.count("NativeUpdate.CheckForUpdates"), 1)
         native = (REPOSITORY_ROOT / "vba/modules/NativeUpdate.bas").read_text(
             encoding="utf-8-sig"
+        )
+        self.assertEqual(
+            native.splitlines()[:2], ["Option Explicit", "Option Private Module"]
         )
         self.assertIn('root & "\\AddIn\\NADABAS.xlam"', native)
         self.assertIn('folder & "\\Nadabas.NativeUpdate.exe"', native)
