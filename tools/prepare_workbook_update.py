@@ -1,4 +1,4 @@
-"""Prepare the 6.02.019 workbook update on a copy."""
+"""Prepare the 6.02.020 workbook update on a copy."""
 
 import argparse
 import hashlib
@@ -8,7 +8,7 @@ from pathlib import Path
 
 from tools import import_vba
 
-BASE = "6F74863A94D30CF1AFDB843D978C40A0AF245383F783AD16039FFF533B9F3A65"
+BASE = "758453C63384C9849115DC08652AB6738EA7EB11D9FFB39E59A0D0CB3AAA2575"
 ROOT = Path(__file__).resolve().parents[1] / "vba"
 
 
@@ -60,7 +60,7 @@ def main():
     args = parser.parse_args()
     template, output = args.template.resolve(), args.output.resolve()
     if hashlib.sha256(template.read_bytes()).hexdigest().upper() != BASE:
-        raise ValueError("Expected the approved 6.02.018 workbook")
+        raise ValueError("Expected the approved 6.02.019 workbook")
     if output.exists() or output.name != "NADABAS.xlam":
         raise ValueError("Choose a new NADABAS.xlam output")
     excel = win32com.client.DispatchEx("Excel.Application")

@@ -36,7 +36,7 @@ class VbaVersionUpdateTests(unittest.TestCase):
 
     def test_release_source_is_version_6_02_018_without_test_override(self):
         self.assertIn(
-            'Private Const CURRENT_VERSION As String = "6.02.019"',
+            'Private Const CURRENT_VERSION As String = "6.02.020"',
             self.update_source,
         )
         self.assertIn(
