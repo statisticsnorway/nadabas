@@ -17,13 +17,19 @@ internal static partial class Program
     [STAThread]
     private static int Main(string[] args)
     {
-        if (args.Length != 1 || args[0] is not ("install" or "automatic" or "check" or "restore")) return 2;
+        if (args.Length != 1 || args[0] is not ("install" or "automatic" or "check" or "restore" or "verify-installed")) return 2;
         var command = args[0];
         bool interactive = command is "check" or "restore";
+        bool reportFailure = interactive;
         try
         {
             var root = Directory.GetParent(AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\'))!.FullName;
             var store = new WorkbookPilotStore(root, NativeBaseline, FrameworkWorkbookUpdates.TrustedKeys());
+            if (command == "verify-installed")
+            {
+                store.VerifyInstalled(VerifyPublisher);
+                return 0;
+            }
             if (command == "install")
             {
                 store.Deploy(Operation.Install, ExcelClosed, VerifyPublisher);
@@ -32,16 +38,22 @@ internal static partial class Program
             if (command == "restore")
             {
                 if (!ExcelClosed()) { Message("Save your work and close all Excel windows first."); return 1; }
-                store.Deploy(Operation.Restore, ExcelClosed, VerifyPublisher);
-                Message("NADABAS " + NativeBaseline + " restored. Pilot updates are paused.");
+                var restored = store.Deploy(Operation.Restore, ExcelClosed, VerifyPublisher);
+                Message("NADABAS " + restored + " restored. Pilot updates are paused.");
                 return 0;
             }
-            if (command == "automatic" && !AutomaticEnabled()) return 0;
+            if (!interactive && !AutomaticEnabled()) return 0;
+            using var check = store.TryBeginCheck();
+            if (check == null)
+            {
+                if (interactive) Message("NADABAS is already checking for updates or waiting for Excel to close.");
+                return 0;
+            }
             FrameworkDownloadStatus Download(string? retry = null) =>
                 FrameworkWorkbookUpdates.Download(root, NativeBaseline, interactive,
                     CancellationToken.None, HttpHandler, (path, _) => VerifyPublisher(path), retry).GetAwaiter().GetResult();
             var result = Download();
-            if (interactive && result.Status == "blocked" && result.Version == WorkbookPilotApproval.Version &&
+            if (interactive && result.Status == "blocked" && result.Version != null &&
                 FrameworkWorkbookUpdates.MayActivate(result.Version))
             {
                 var choice = MessageBox.Show(
@@ -59,33 +71,61 @@ internal static partial class Program
                     "paused" => "Updates are paused after recovery.",
                     "disabled" => "Updates are disabled by policy.",
                     "checking" => "Another update check is running.",
+                    "release-list" => "NADABAS could not read the GitHub pilot release list. Your current version is unchanged. Try again later.",
                     "blocked" => "This update is blocked after a failed activation.",
                     _ => "Could not verify the update. Your installed add-in is unchanged. (" + result.Status + ")"
                 });
-                return result.Status is "up-to-date" or "deferred" or "checking" or "paused" or "disabled" ? 0 : 1;
+                return result.Status is "up-to-date" or "deferred" or "checking" or "paused" or "disabled" or "skipped" ? 0 : 1;
             }
 
-            if (!ExcelClosed())
-            {
-                if (interactive) Message("Update ready. Select OK, save your work and close all Excel windows. Reopen Excel after the update is installed.");
-                var waiting = Stopwatch.StartNew();
-                while (!ExcelClosed())
-                {
-                    if (waiting.Elapsed >= TimeSpan.FromHours(12)) return 0;
-                    Thread.Sleep(1000);
-                }
-            }
             if (!interactive && !AutomaticEnabled()) return 0;
-            var installed = store.Deploy(Operation.Update, ExcelClosed, VerifyPublisher, interactive);
-            if (interactive) Message("Installed NADABAS " + installed + ". You can open Excel.");
+            reportFailure = true;
+            var version = result.Version ?? throw new IOException("No pending version.");
+            var outcome = OfferUpdate(store, version, interactive, VerifyPublisher, UpdatePrompt.Show, ExcelClosed, WaitForExcel);
+            if (outcome == "installed") Message("NADABAS " + version + " is installed. You can open Excel.");
+            if (outcome == "disabled") Message("Automatic updates were disabled. Your installed add-in is unchanged.");
+            if (outcome == "expired")
+            {
+                Message("Excel is still open. Your update is ready. Select Check for updates when you are ready to close Excel.");
+            }
             return 0;
         }
         catch (Exception)
         {
             // Never expose private paths, URLs, or credentials from the transport.
-            if (interactive) Message("NADABAS could not finish. Close Excel and retry, or use Restore NADABAS.");
+            if (reportFailure) Message("NADABAS could not finish. Save your work, close Excel and use Start > NADABAS > Check for updates or Restore NADABAS.");
             return 1;
         }
+    }
+
+    internal static string OfferUpdate(WorkbookPilotStore store, string version, bool manual,
+        Action<string> verify, Func<string, DialogResult> prompt, Func<bool> closed, Func<bool> wait)
+    {
+        if (!manual && store.Skipped(version)) return "skipped";
+        UpdatePolicy.Read().RequireAllowed(manual, version);
+        store.VerifyOffer(version, verify);
+        var choice = prompt(version);
+        if (choice == DialogResult.No)
+        {
+            store.Skip(version);
+            return "skipped";
+        }
+        if (choice != DialogResult.OK) return "later";
+        if (!closed() && !wait()) return "expired";
+        if (!manual && !AutomaticEnabled()) return "disabled";
+        store.Deploy(Operation.Update, closed, verify, manual, version);
+        return "installed";
+    }
+
+    private static bool WaitForExcel()
+    {
+        var waiting = Stopwatch.StartNew();
+        while (!ExcelClosed())
+        {
+            if (waiting.Elapsed >= TimeSpan.FromHours(12)) return false;
+            Thread.Sleep(1000);
+        }
+        return true;
     }
 
 #endif
@@ -126,12 +166,16 @@ internal static partial class Program
             PublisherTrust.Verify(path);
             return;
         }
-        // The release workstation validated these exact Office files.
+        // The release workstation validated the Office publisher before signing.
         // Never take this path after a failed Office signature check.
         PublisherTrust.Verify(typeof(Program).Assembly.Location);
         using var file = File.OpenRead(path);
-        var digest = WorkbookRelease.Digest(Bytes(file, WorkbookRelease.MaxBytes));
-        if (!IsApprovedWorkbook(digest))
-            throw new IOException("Unapproved workbook.");
+        var bytes = Bytes(file, WorkbookRelease.MaxBytes);
+        if (IsApprovedWorkbook(WorkbookRelease.Digest(bytes))) return;
+#if NADABAS_DISCOVERY
+        VerifyPublishedCopy(path, bytes, FrameworkWorkbookUpdates.TrustedKeys());
+#else
+        throw new IOException("Unapproved workbook.");
+#endif
     }
 }

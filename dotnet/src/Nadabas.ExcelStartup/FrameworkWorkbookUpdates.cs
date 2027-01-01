@@ -39,20 +39,32 @@ namespace Nadabas.ExcelStartup
                 new FrameworkPackageClient(root).VerifyWorkbookPublisher);
 #endif
 
-        internal static async Task<FrameworkDownloadStatus> Download(string root, string baseline, bool manual,
+        internal static Task<FrameworkDownloadStatus> Download(string root, string baseline, bool manual,
             CancellationToken token, Func<HttpMessageHandler> handler, Action<string, CancellationToken> verifyPublisher,
-            string? retryVersion = null)
+            string? retryVersion = null) =>
+            DownloadApproved(root, baseline, manual, token, handler, verifyPublisher, retryVersion, TrustedKeys());
+
+        internal static async Task<FrameworkDownloadStatus> DownloadApproved(string root, string baseline, bool manual,
+            CancellationToken token, Func<HttpMessageHandler> handler, Action<string, CancellationToken> verifyPublisher,
+            string? retryVersion, string[] keys)
         {
             var policy = UpdatePolicy.Read();
             if (!policy.Enabled || (!manual && !policy.Automatic)) return new() { Status = "disabled" };
-            var keys = TrustedKeys();
             var store = new WorkbookPilotStore(root, baseline, keys);
             var state = store.Status();
             if (state.paused) return new() { Status = "paused" };
+#if NADABAS_DISCOVERY
+            const string lastCheck = "last-check-pilot-channel";
+#else
+            const string lastCheck = "last-check";
+#endif
             if (retryVersion != null && (!manual || retryVersion != state.blocked || state.pending != ""))
                 return new() { Status = "blocked" };
-            if (state.pending != "" && MayActivate(state.pending)) return new() { Status = "ready", Version = state.pending };
-            var check = WorkbookPilotStore.Plain(Path.Combine(store.Cache, "last-check"));
+            bool pendingReady = state.pending != "" && MayActivate(state.pending);
+#if !NADABAS_DISCOVERY
+            if (pendingReady) return new() { Status = "ready", Version = state.pending };
+#endif
+            var check = WorkbookPilotStore.Plain(Path.Combine(store.Cache, lastCheck));
             FileStream gate;
             try { gate = new FileStream(check, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None); }
             catch (IOException error) when ((error.HResult & 0xffff) is 32 or 33) { return new() { Status = "checking" }; }
@@ -62,7 +74,8 @@ namespace Nadabas.ExcelStartup
                 {
                     var ticks = new BinaryReader(gate).ReadInt64();
                     var age = DateTime.UtcNow.Ticks - ticks;
-                    if (age >= 0 && age < TimeSpan.FromHours(6).Ticks) return new() { Status = "deferred" };
+                    if (age >= 0 && age < TimeSpan.FromHours(6).Ticks)
+                        return pendingReady ? new() { Status = "ready", Version = state.pending } : new() { Status = "deferred" };
                 }
                 gate.Position = 0;
                 new BinaryWriter(gate).Write(DateTime.UtcNow.Ticks);
@@ -77,9 +90,29 @@ namespace Nadabas.ExcelStartup
                 string failure = "receipt-download";
                 try
                 {
-                    var receipt = await ReleaseTransport.ReadBounded(http, new Uri(WorkbookRelease.DirectoryUrl + WorkbookRelease.Receipt), 1024, deadline.Token).ConfigureAwait(false);
+                    byte[]? catalog = null;
+#if NADABAS_DISCOVERY
+                    failure = "release-list";
+                    var selected = await PilotChannel.Discover(http, policy.PinnedVersion, deadline.Token).ConfigureAwait(false);
+                    if (Version.Parse(selected.Number) <= Version.Parse(state.active))
+                        return new() { Status = "up-to-date", Version = state.active };
+                    if (!manual && store.Skipped(selected.Number)) return new() { Status = "skipped" };
+                    if (!MayActivate(selected.Number)) return new() { Status = "disabled" };
+                    if (pendingReady && state.pending == selected.Number)
+                        return new() { Status = "ready", Version = state.pending };
+                    if (state.pending != "" && Version.Parse(selected.Number) < Version.Parse(state.pending))
+                        return new() { Status = "release-invalid" };
+                    var directory = selected.DirectoryUrl;
+#else
+                    const string directory = WorkbookRelease.DirectoryUrl;
+#endif
+                    failure = "receipt-download";
+                    var receipt = await ReleaseTransport.ReadBounded(http, new Uri(directory + WorkbookRelease.Receipt), 1024, deadline.Token).ConfigureAwait(false);
                     failure = "release-invalid";
                     var release = WorkbookRelease.Read(receipt, keys);
+#if NADABAS_DISCOVERY
+                    if (release.Version != selected.Number) throw new IOException("The signed version does not match the publication.");
+#endif
                     // An older release may still be blocked by a previous installation.
                     if (Version.Parse(release.Version) <= Version.Parse(state.active))
                         return new() { Status = "up-to-date", Version = state.active };
@@ -87,8 +120,16 @@ namespace Nadabas.ExcelStartup
                         return new() { Status = "blocked", Version = release.Version };
                     if (retryVersion != null && retryVersion != release.Version) return new() { Status = "blocked" };
                     if (!MayActivate(release.Version)) return new() { Status = "disabled" };
+#if NADABAS_DISCOVERY
+                    if (selected.NeedsCatalog)
+                    {
+                        failure = "catalog-download";
+                        catalog = await ReleaseTransport.ReadBounded(http, new Uri(directory + PilotChannel.Catalog),
+                            PilotChannel.CatalogLimit, deadline.Token).ConfigureAwait(false);
+                    }
+#endif
                     failure = "workbook-download";
-                    var bytes = await ReleaseTransport.ReadBounded(http, new Uri(WorkbookRelease.DirectoryUrl + "NADABAS.xlam"), release.Length, deadline.Token).ConfigureAwait(false);
+                    var bytes = await ReleaseTransport.ReadBounded(http, new Uri(directory + "NADABAS.xlam"), release.Length, deadline.Token).ConfigureAwait(false);
                     failure = "local-failed";
                     UpdatePolicy.Read().RequireAllowed(manual, release.Version);
                     store.StageChecked(receipt, bytes, path =>
@@ -96,7 +137,7 @@ namespace Nadabas.ExcelStartup
                         failure = "publisher-failed";
                         verifyPublisher(path, deadline.Token);
                         failure = "local-failed";
-                    }, retryVersion);
+                    }, retryVersion, catalog);
                     var after = store.Status();
                     if (after.paused) return new() { Status = "paused" };
                     if (after.blocked == release.Version) return new() { Status = "blocked", Version = release.Version };
@@ -105,6 +146,10 @@ namespace Nadabas.ExcelStartup
                 }
                 catch (Exception) when (!token.IsCancellationRequested)
                 {
+                    // A signed, staged release remains usable offline. OfferUpdate
+                    // revalidates it before showing the prompt and again on close.
+                    if (failure == "release-list" && pendingReady)
+                        return new() { Status = "ready", Version = state.pending };
                     return new() { Status = failure };
                 }
             }

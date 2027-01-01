@@ -3,7 +3,7 @@ param(
     [Parameter(Mandatory)][string]$Workbook,
     [Parameter(Mandatory)][string]$Compiler,
     [Parameter(Mandatory)][string]$Output,
-    [ValidateSet('1.1.1','1.1.3','6.2.13.1','6.2.14.1','6.2.14.2','6.2.14.4','6.2.14.5','6.2.16.1','6.2.15.1')][string]$PackageVersion = '6.2.15.1',
+    [ValidateSet('1.1.1','1.1.3','6.2.13.1','6.2.14.1','6.2.14.2','6.2.14.4','6.2.14.5','6.2.16.3','6.2.15.1')][string]$PackageVersion = '6.2.15.1',
     [string]$BundledWorkbook,
     [string]$WorkbookReleaseDirectory,
     [string]$Pilot110Payload,
@@ -15,8 +15,8 @@ $ErrorActionPreference = 'Stop'
 $repo = Split-Path $PSScriptRoot
 $publisher = 'A70F7882B2F9F5C6D23A22C8AEC70211854B9EAF'
 $digest = 'B51B3689F3391A6951DCB01533D93636BB9EC860FC6ECBE785C070E55EE6789A'
-$native = $PackageVersion -eq '6.2.16.1'
-if ($native -ne [bool]$BundledWorkbook) { throw 'Only Setup 6.2.16.1 requires -BundledWorkbook with the approved 6.02.016 file.' }
+$native = $PackageVersion -eq '6.2.16.3'
+if ($native -ne [bool]$BundledWorkbook) { throw 'Only Setup 6.2.16.3 requires -BundledWorkbook with the approved 6.02.016 file.' }
 $repair = $native -or $PackageVersion -eq '6.2.14.5'
 $compact = $repair -or $PackageVersion -eq '6.2.14.4'
 $passwordFix = $compact -or $PackageVersion -in @('6.2.14.1','6.2.14.2')
@@ -64,7 +64,7 @@ if ($native) {
 if ($repair) {
     if (-not $WorkbookReleaseDirectory) { throw 'This Setup requires the published compact pilot release directory.' }
     $releasePath = (Resolve-Path -LiteralPath $WorkbookReleaseDirectory).Path
-    & dotnet run --project (Join-Path $repo 'dotnet/tools/Nadabas.FeedSigning') -c Release -p:RestoreLockedMode=true -- verify-pilot-approval $releasePath
+    & dotnet run --project (Join-Path $repo 'dotnet/tools/Nadabas.FeedSigning') -c Release -p:RestoreLockedMode=true "-p:WorkbookTrial017=$native" -- verify-pilot-approval $releasePath
     if ($LASTEXITCODE) { throw 'The approved pilot workbook and its publisher must verify before signing Setup.' }
 }
 $outputDir = (New-Item -ItemType Directory -Path $Output).FullName
@@ -184,8 +184,8 @@ $records = foreach ($variant in @('smoke','package')) {
     workbookSha256=if ($native) { $bundledDigest } else { $digest }
     recoverySha256=if ($native) { $digest }
     updateHelperSha256=$helperHash; sourceCommit=$approvedRevision; compilerVersion=$compilerVersion
-    x86Sha256=if (!$native) { (Get-FileHash -LiteralPath (Join-Path $payload 'x86.xll')).Hash }
-    x64Sha256=if (!$native) { (Get-FileHash -LiteralPath (Join-Path $payload 'x64.xll')).Hash }
+    x86Sha256=if (-not $native) { (Get-FileHash -LiteralPath (Join-Path $payload 'x86.xll')).Hash }
+    x64Sha256=if (-not $native) { (Get-FileHash -LiteralPath (Join-Path $payload 'x64.xll')).Hash }
     signed=[bool]$SignTool; smokeRoot=$smokeRoot; installers=@($records) } |
     ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $outputDir 'build-record.json') -Encoding utf8
 Write-Output "Framework pilot and isolated test installer prepared in $outputDir"

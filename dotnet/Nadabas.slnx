@@ -4,4 +4,5 @@
   <Project Path="src/Nadabas.UpdateProbe/Nadabas.UpdateProbe.csproj" />
   <Project Path="src/Nadabas.VersionStore/Nadabas.VersionStore.csproj" />
   <Project Path="tests/Nadabas.Setup.Tests/Nadabas.Setup.Tests.csproj" />
+  <Project Path="tests/Nadabas.NativeUpdate.Tests/Nadabas.NativeUpdate.Tests.csproj" />
 </Solution>

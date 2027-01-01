@@ -1,7 +1,7 @@
 ; The native pilot registers the signed XLAM directly. Earlier pilots use the XLL.
 #define FrameworkPilot
 #define FrameworkVbaHandoff
-#if PackageVersion == "6.2.16.1"
+#if PackageVersion == "6.2.16.3"
   #define NativePilot
 #endif
 #if (PackageVersion == "6.2.14.4") || (PackageVersion == "6.2.14.5") || defined(NativePilot)
@@ -112,14 +112,12 @@ Source: "{#PayloadDir}\NADABAS.xlam"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#PayloadDir}\x86.txt"; DestDir: "{app}"; DestName: "excel-architecture.txt"; Check: InstallX86; Flags: ignoreversion
 Source: "{#PayloadDir}\x64.txt"; DestDir: "{app}"; DestName: "excel-architecture.txt"; Check: InstallX64; Flags: ignoreversion
 #if defined(NativePilot) && !defined(SmokeTest)
-[Tasks]
-Name: "automatic"; Description: "Check for signed NADABAS updates after setup and at Windows sign-in"
 [Icons]
 Name: "{userprograms}\NADABAS\Restore NADABAS"; Filename: "{app}\native\Nadabas.NativeUpdate.exe"; Parameters: "restore"
 Name: "{userprograms}\NADABAS\Check for updates"; Filename: "{app}\native\Nadabas.NativeUpdate.exe"; Parameters: "check"
-Name: "{userstartup}\NADABAS Updates"; Filename: "{app}\native\Nadabas.NativeUpdate.exe"; Parameters: "automatic"; Tasks: automatic
+Name: "{userstartup}\NADABAS Updates"; Filename: "{app}\native\Nadabas.NativeUpdate.exe"; Parameters: "automatic"
 [Run]
-Filename: "{app}\native\Nadabas.NativeUpdate.exe"; Parameters: "automatic"; Flags: nowait; Tasks: automatic
+Filename: "{app}\native\Nadabas.NativeUpdate.exe"; Parameters: "automatic"; Flags: nowait skipifsilent
 #elif defined(CompactPilot) && !defined(SmokeTest)
 [Icons]
 Name: "{userprograms}\NADABAS\Restore NADABAS"; Filename: "{app}\updater\Nadabas.PackageUpdate.exe"; Parameters: "restore"

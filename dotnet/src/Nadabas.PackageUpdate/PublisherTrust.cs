@@ -5,7 +5,7 @@ using System.Security.Cryptography.X509Certificates;
 
 namespace Nadabas.PackageUpdate;
 
-internal static class PublisherTrust
+internal static partial class PublisherTrust
 {
     internal const string Thumbprint = "A70F7882B2F9F5C6D23A22C8AEC70211854B9EAF";
 
@@ -21,13 +21,26 @@ internal static class PublisherTrust
         var name = Marshal.StringToCoTaskMemUni(path);
         var info = new FileInfoNative { Size = (uint)Marshal.SizeOf<FileInfoNative>(), Path = name };
         var pointer = Marshal.AllocHGlobal(Marshal.SizeOf<FileInfoNative>());
-        Marshal.StructureToPtr(info, pointer, false);
+        try
+        {
+            Marshal.StructureToPtr(info, pointer, false);
+            VerifyTrust(pointer, 1);
+        }
+        finally
+        {
+            Marshal.FreeHGlobal(pointer);
+            Marshal.FreeCoTaskMem(name);
+        }
+    }
+
+    private static void VerifyTrust(IntPtr pointer, uint choice)
+    {
         var data = new TrustData
         {
             Size = (uint)Marshal.SizeOf<TrustData>(),
             Ui = 2,
             Revocation = 1,
-            Choice = 1,
+            Choice = choice,
             File = pointer,
             Action = 1
         };
@@ -60,8 +73,6 @@ internal static class PublisherTrust
         {
             data.Action = 2;
             WinVerifyTrust(new IntPtr(-1), ref action, ref data);
-            Marshal.FreeHGlobal(pointer);
-            Marshal.FreeCoTaskMem(name);
         }
     }
 

@@ -30,19 +30,24 @@ internal static class ReleaseTransport
                 url = new Uri(url, response.Headers.Location ?? throw new IOException("Redirect lacks a destination."));
                 continue;
             }
-            response.EnsureSuccessStatusCode();
-            if (response.Content.Headers.ContentLength > limit) throw new IOException("Update response is too large.");
-            using var input = await response.Content.ReadAsStreamAsync().ConfigureAwait(false);
-            using var output = new MemoryStream();
-            var buffer = new byte[65536];
-            int count;
-            while ((count = await input.ReadAsync(buffer, 0, buffer.Length, cancellation).ConfigureAwait(false)) != 0)
-            {
-                if (output.Length + count > limit) throw new IOException("Update response exceeded its size limit.");
-                output.Write(buffer, 0, count);
-            }
-            return output.ToArray();
+            return await ReadBody(response, limit, cancellation).ConfigureAwait(false);
         }
         throw new IOException("Too many update redirects.");
+    }
+
+    internal static async Task<byte[]> ReadBody(HttpResponseMessage response, int limit, CancellationToken cancellation)
+    {
+        response.EnsureSuccessStatusCode();
+        if (response.Content.Headers.ContentLength > limit) throw new IOException("Update response is too large.");
+        using var input = await response.Content.ReadAsStreamAsync().ConfigureAwait(false);
+        using var output = new MemoryStream();
+        var buffer = new byte[65536];
+        int count;
+        while ((count = await input.ReadAsync(buffer, 0, buffer.Length, cancellation).ConfigureAwait(false)) != 0)
+        {
+            if (output.Length + count > limit) throw new IOException("Update response exceeded its size limit.");
+            output.Write(buffer, 0, count);
+        }
+        return output.ToArray();
     }
 }

@@ -32,7 +32,7 @@ begin
 end;
 
 procedure VerifyPayload(AllowPreviousPilot: Boolean);
-var Xll, Digest, First, Repair: String;
+var Xll, Digest, First, Repair: String; Code: Integer;
 begin
   RequireNativeFile(ExpandConstant('{app}\NADABAS.xlam'), PilotWorkbookHash);
   CheckLocalPath(LoaderPath);
@@ -61,16 +61,22 @@ begin
     else RaiseException('The installed NADABAS startup file is not an approved pilot.');
     Exit;
   end;
-  // Permit the exact signed native 6.2.14.6 installation during preflight only.
+  // Only the signed 6.2.14.6 and 6.2.16.1 helpers may precede this one.
   if AllowPreviousPilot and FileExists(NativeHelper) and
-     (CompareText(GetSHA256OfFile(NativeHelper), '63FE8FABD62BFC92089768E915D87C89EA111C37BF4215833A0DC985B4FD2885') = 0) then begin
+     ((CompareText(GetSHA256OfFile(NativeHelper), '63FE8FABD62BFC92089768E915D87C89EA111C37BF4215833A0DC985B4FD2885') = 0) or
+      (CompareText(GetSHA256OfFile(NativeHelper), '6B011509980A1576C0F408B466842080E7D8FBE434934CAF3D9AD430B9BAC963') = 0)) then begin
     RequireNativeFile(NativeHelper + '.config', '051099983B896673909E01A1F631B6652ABB88DA95C9F06F3EFEF4BE033091FA');
     RequireNativeFile(ExpandConstant('{app}\native\Chaos.NaCl.dll'), '9C8E85AB35214F1684F1A9CF80098AAC0AF643976B353B067C841D852AB44E7B');
   end else VerifyNativeTools;
   Digest := UpperCase(GetSHA256OfFile(LoaderPath));
   if (Digest <> PilotWorkbookHash) and (Digest <> '{#BundledHash}') and
-     (Digest <> 'B7C2C0CF38EC66BFCF8220CE86DDB06D3870D6149DE7EA63A3281FED4756402F') then
-    RaiseException('Cannot verify the active Excel add-in.');
+     (Digest <> '34756EF3706C6EB40C1B5F6CCF81F673376508289AB842C165D9FE03FF846A30') and
+     (Digest <> 'B7C2C0CF38EC66BFCF8220CE86DDB06D3870D6149DE7EA63A3281FED4756402F') then begin
+    // Only the helper pinned by this Setup can verify a newer publication.
+    VerifyNativeTools;
+    if not Exec(NativeHelper, 'verify-installed', '', SW_HIDE, ewWaitUntilTerminated, Code) or (Code <> 0) then
+      RaiseException('Cannot verify the active Excel add-in.');
+  end;
 end;
 
 procedure PrepareNativeWorkbook;

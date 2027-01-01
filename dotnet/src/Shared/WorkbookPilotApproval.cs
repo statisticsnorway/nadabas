@@ -6,7 +6,7 @@ namespace Nadabas.PackageUpdate;
 // The release workstation verifies the Office publisher before either is signed.
 internal static class WorkbookPilotApproval
 {
-#if NADABAS_TRIAL_017
+#if NADABAS_TRIAL_017 || NADABAS_NATIVE
     internal const string Version = "6.02.017";
     internal const string Hash = "34756EF3706C6EB40C1B5F6CCF81F673376508289AB842C165D9FE03FF846A30";
 #else

@@ -111,7 +111,8 @@ internal sealed partial class WorkbookPilotStore
     internal void Stage(byte[] receipt, byte[] bytes, Action<string> verifyPublisher) =>
         StageChecked(receipt, bytes, verifyPublisher, null);
 
-    internal void StageChecked(byte[] receipt, byte[] bytes, Action<string> verifyPublisher, string? retryVersion)
+    internal void StageChecked(byte[] receipt, byte[] bytes, Action<string> verifyPublisher, string? retryVersion,
+        byte[]? catalog = null)
     {
         var release = WorkbookRelease.Read(receipt, keys);
         release.Verify(bytes);
@@ -122,8 +123,13 @@ internal sealed partial class WorkbookPilotStore
         try
         {
             File.WriteAllBytes(book, bytes);
-            using (var lease = File.OpenRead(book)) verifyPublisher(book);
             File.WriteAllBytes(record, receipt);
+#if NADABAS_DISCOVERY
+            if (catalog != null)
+                File.WriteAllBytes(Plain(Path.Combine(temporary, PilotChannel.Catalog)), catalog);
+            using (var proof = File.OpenRead(record)) VerifyCatalogFor(temporary, proof, release);
+#endif
+            using (var lease = File.OpenRead(book)) verifyPublisher(book);
             using var gate = Gate();
             var s = Read();
             if (s.Paused || s.Trial != "" ||
@@ -150,6 +156,9 @@ internal sealed partial class WorkbookPilotStore
             {
                 File.Delete(Plain(book));
                 File.Delete(Plain(record));
+#if NADABAS_DISCOVERY
+                File.Delete(Plain(Path.Combine(temporary, PilotChannel.Catalog)));
+#endif
                 Directory.Delete(temporary);
             }
         }
@@ -161,6 +170,9 @@ internal sealed partial class WorkbookPilotStore
         using var receipt = File.OpenRead(Plain(Path.Combine(dir, WorkbookRelease.Receipt)));
         verified = WorkbookRelease.Read(Bytes(receipt, 1024), keys);
         if (verified.Version != version) throw new IOException("Workbook slot version mismatch.");
+#if NADABAS_DISCOVERY
+        VerifyCatalogFor(dir, receipt, verified);
+#endif
         var lease = File.OpenRead(Plain(Path.Combine(dir, "NADABAS.xlam")));
         try { verified.Verify(Bytes(lease, WorkbookRelease.MaxBytes)); return lease; }
         catch { lease.Dispose(); throw; }

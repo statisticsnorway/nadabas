@@ -8,59 +8,143 @@ internal sealed partial class WorkbookPilotStore
     internal const string BaselineDigest = "ECF7EC366ED57DAD04B5B1B2A8BBD7FF1B8AED7ED8876A14A2545352DEB34A08";
     internal const string BundledVersion = "6.02.016";
     internal const string BundledDigest = "404F970BA7DD61E674AE1CA9D0FD1C823EF3A78AE8EBF1A4154F4005C6EF2139";
+    private const string PreviousPilotDigest = "B7C2C0CF38EC66BFCF8220CE86DDB06D3870D6149DE7EA63A3281FED4756402F";
 
     internal static bool IsApprovedWorkbook(string digest) =>
-        digest == BaselineDigest || digest == BundledDigest || digest == WorkbookPilotApproval.Hash;
+        digest == BaselineDigest || digest == BundledDigest || digest == PreviousPilotDigest ||
+        digest == WorkbookPilotApproval.Hash;
+
+#if NADABAS_DISCOVERY
+    private static void VerifyCatalogFor(string folder, FileStream proof, WorkbookRelease release)
+    {
+        if (release.Version == WorkbookPilotApproval.Version)
+            WorkbookPilotApproval.RequireRelease(release.Version, release.Hash);
+        else
+            PublisherTrust.VerifyCatalog(Path.Combine(folder, PilotChannel.Catalog), proof);
+    }
+
+    // Without an Office SIP, require the independently publisher-signed receipt
+    // and a matching Ed25519 signature over the opened workbook.
+    internal static void VerifyPublishedCopy(string path, byte[] bytes, string[] trustedKeys)
+    {
+        var folder = Path.GetDirectoryName(path)!;
+        using var proof = File.OpenRead(Plain(Path.Combine(folder, WorkbookRelease.Receipt)));
+        var release = WorkbookRelease.Read(Bytes(proof, 1024), trustedKeys);
+        VerifyCatalogFor(folder, proof, release);
+        release.Verify(bytes);
+    }
+#endif
+
+    private void RequireInstalled(string target, State state, Action<string> verifyPublisher)
+    {
+        using var current = File.OpenRead(target);
+        var digest = WorkbookRelease.Digest(Bytes(current, WorkbookRelease.MaxBytes));
+        if (state.Active == WorkbookPilotApproval.Version && digest == WorkbookPilotApproval.Hash)
+        {
+            verifyPublisher(target);
+            return;
+        }
+        using var slot = VerifySlot(state.Active, out var release);
+        if (release.Hash != digest) throw new IOException("The installed workbook differs from its signed release.");
+        verifyPublisher(slot.Name);
+    }
+
+    internal void VerifyInstalled(Action<string> verifyPublisher)
+    {
+        using var gate = Gate();
+        RequireInstalled(Plain(Path.Combine(root, "AddIn", "NADABAS.xlam")), Read(), verifyPublisher);
+    }
+
+    // Own the entire check, offer and wait, without holding the journal lock
+    // while the user makes a decision or finishes working in Excel.
+    internal FileStream? TryBeginCheck()
+    {
+        var path = Plain(Path.Combine(Cache, "offer.lock"));
+        try { return File.Open(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None); }
+        catch (IOException error) when ((error.HResult & 0xffff) is 32 or 33) { return null; }
+    }
+
+    private string SkipPath(string version) =>
+        Plain(Path.Combine(Cache, "skip-" + WorkbookRelease.RequireVersion(version)));
+
+    internal bool Skipped(string version) => File.Exists(SkipPath(version));
+
+    internal void Skip(string version)
+    {
+        using var gate = Gate();
+        var state = Read();
+        if (state.Pending != version) return;
+        using var marker = File.Open(SkipPath(version), FileMode.OpenOrCreate, FileAccess.Write, FileShare.None);
+        state.Pending = "";
+        Write(state);
+    }
+
+    internal void VerifyOffer(string version, Action<string> verifyPublisher)
+    {
+        using var gate = Gate();
+        var state = Read();
+        if (state.Paused || state.Pending != version || state.Blocked == version || state.Trial != "" ||
+            Version.Parse(version) <= Version.Parse(state.Active))
+            throw new IOException("The pending update changed.");
+        using var file = VerifySlot(version, out _);
+        verifyPublisher(file.Name);
+    }
 
     internal enum Operation { Install, Update, Restore }
 
     internal string Deploy(Operation operation, Func<bool> excelClosed, Action<string> verifyPublisher,
-        bool manual = false)
+        bool manual = false, string? acceptedVersion = null)
     {
         using var gate = Gate();
         var state = Read();
         if (!excelClosed()) throw new IOException("Close Excel first.");
         if (operation == Operation.Update && (state.Paused || state.Pending == "" ||
-            state.Pending == state.Blocked || state.Trial != "")) return state.Active;
+            state.Pending == state.Blocked || state.Trial != "" || state.Pending != acceptedVersion))
+            throw new IOException("The accepted update is no longer pending.");
+
+        var folder = Plain(Path.Combine(root, "AddIn"));
+        Directory.CreateDirectory(folder);
+        var target = Plain(Path.Combine(folder, "NADABAS.xlam"));
+        // A repair must never downgrade a newer workbook or trust the journal alone.
+        var newer = Version.Parse(state.Active) > Version.Parse(BundledVersion);
+        if (operation == Operation.Install && newer)
+        {
+            RequireInstalled(target, state, verifyPublisher);
+            return state.Active;
+        }
 
         var version = operation switch
         {
             Operation.Update => state.Pending,
+            Operation.Restore when newer => RecoveryVersion(state),
             Operation.Restore => baseline,
             Operation.Install => BundledVersion,
             _ => throw new ArgumentOutOfRangeException(nameof(operation))
         };
-        if (operation == Operation.Install && Version.Parse(state.Active) > Version.Parse(version))
-            throw new IOException("A newer workbook is already installed.");
         if (operation == Operation.Update)
         {
             UpdatePolicy.Read().RequireAllowed(manual, version);
             if (Version.Parse(version) <= Version.Parse(state.Active)) throw new IOException("Invalid update order.");
         }
 
-        var folder = Plain(Path.Combine(root, "AddIn"));
-        Directory.CreateDirectory(folder);
-        var target = Plain(Path.Combine(folder, "NADABAS.xlam"));
         using var source = operation switch
         {
-            Operation.Install => File.OpenRead(Plain(Path.Combine(root, "native", "NADABAS.xlam"))),
-            Operation.Restore => File.OpenRead(Plain(Path.Combine(root, "NADABAS.xlam"))),
+            _ when version == BundledVersion => File.OpenRead(Plain(Path.Combine(root, "native", "NADABAS.xlam"))),
+            _ when version == baseline => File.OpenRead(Plain(Path.Combine(root, "NADABAS.xlam"))),
             _ => VerifySlot(version, out _)
         };
         source.Position = 0;
         var bytes = Bytes(source, WorkbookRelease.MaxBytes);
         var digest = WorkbookRelease.Digest(bytes);
-        if (operation == Operation.Install && digest != BundledDigest) throw new IOException("Unexpected bundled workbook.");
-        if (operation == Operation.Restore && digest != BaselineDigest) throw new IOException("Unexpected baseline.");
-        if (operation == Operation.Update) WorkbookPilotApproval.RequireRelease(version, digest);
+        if (version == BundledVersion && digest != BundledDigest) throw new IOException("Unexpected bundled workbook.");
+        if (version == baseline && digest != BaselineDigest) throw new IOException("Unexpected baseline.");
         verifyPublisher(source.Name);
 
         if (File.Exists(target))
         {
             using var current = File.OpenRead(target);
             var previous = WorkbookRelease.Digest(Bytes(current, WorkbookRelease.MaxBytes));
-            if (!IsApprovedWorkbook(previous))
-                throw new IOException("Unknown file at the Excel add-in location.");
+            if (!IsApprovedWorkbook(previous)) RequireInstalled(target, state, verifyPublisher);
         }
 
         if (operation == Operation.Install)
@@ -78,6 +162,18 @@ internal sealed partial class WorkbookPilotStore
         state.Trial = state.Pending = "";
         ReplaceAndCommit(target, bytes, state, excelClosed);
         return version;
+    }
+
+    private string RecoveryVersion(State state)
+    {
+        if (state.Previous == "" || Version.Parse(state.Previous) <= Version.Parse(BundledVersion) ||
+            Version.Parse(state.Previous) >= Version.Parse(state.Active)) return BundledVersion;
+        try
+        {
+            using var previous = VerifySlot(state.Previous, out _);
+            return state.Previous;
+        }
+        catch (IOException) { return BundledVersion; }
     }
 
     private void ReplaceAndCommit(string target, byte[] bytes, State state, Func<bool> excelClosed)

@@ -1,5 +1,10 @@
 # Workbook-only restart trial for 6.02.017
 
+This is the historical, supervised procedure for 6.2.16.1 only.
+For the integrated update prompt see [Native Excel add-in pilot](NATIVE-EXCEL-PILOT.md).
+Setup 6.2.16.3 accepts the verified trial workbook in place. Do not run
+the separate trial executable against that installation.
+
 This trial changes only the version displayed by the signed 6.02.016
 workbook. The GitHub prerelease tag is `compact-workbook-pilot-03`. Attach
 only `NADABAS.xlam` and `workbook-v1.txt`. Keep it off Latest and leave

@@ -5,6 +5,7 @@ using System.Reflection;
 using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Windows.Forms;
 
 internal static class NativeWorkbookProbe
 {
@@ -15,12 +16,50 @@ internal static class NativeWorkbookProbe
         internal PilotFeed(byte[] receipt, byte[] book) { this.receipt = receipt; this.book = book; }
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
         {
-            const string prefix = "https://github.com/statisticsnorway/nadabas/releases/download/compact-workbook-pilot-02/";
-            bool first = ++Requests == 1;
-            if (request.RequestUri.AbsoluteUri != prefix + (first ? "workbook-v1.txt" : "NADABAS.xlam"))
-                throw new IOException("Unexpected pilot request.");
-            return Task.FromResult(new HttpResponseMessage { Content = new ByteArrayContent(first ? receipt : book) });
+            const string prefix = "https://github.com/statisticsnorway/nadabas/releases/download/compact-workbook-pilot-03/";
+            Requests++;
+            byte[] response;
+            switch (request.RequestUri.AbsoluteUri)
+            {
+                case "https://api.github.com/repos/statisticsnorway/nadabas/releases?per_page=50":
+                    response = System.Text.Encoding.UTF8.GetBytes("[" + Item("compact-workbook-pilot-03") + "]");
+                    break;
+                case prefix + "workbook-v1.txt": response = receipt; break;
+                case prefix + "NADABAS.xlam": response = book; break;
+                default: throw new IOException("Unexpected pilot request.");
+            }
+            return Task.FromResult(new HttpResponseMessage { Content = new ByteArrayContent(response) });
         }
+    }
+
+    private static string Item(string tag)
+    {
+        return "{\"draft\":false,\"prerelease\":true,\"tag_name\":\"" + tag + "\",\"assets\":[" +
+            "{\"name\":\"workbook-v1.txt\",\"state\":\"uploaded\"}," +
+            "{\"name\":\"workbook-v1.cat\",\"state\":\"uploaded\"}," +
+            "{\"name\":\"NADABAS.xlam\",\"state\":\"uploaded\"}]}";
+    }
+
+    private static void CheckDiscovery(Assembly assembly)
+    {
+        var channel = assembly.GetType("Nadabas.PackageUpdate.PilotChannel", true);
+        var select = channel.GetMethod("Select", Static);
+        var next = Item("workbook-pilot-6.02.019");
+        var newer = Item("workbook-pilot-6.02.020");
+        var list = "[" + String.Join(",", new[] {
+            next, Item("compact-workbook-pilot-03"), Item("workbook-pilot-6.02.018"),
+            newer.Replace("\"draft\":false", "\"draft\":true"),
+            newer.Replace("\"prerelease\":true", "\"prerelease\":false"),
+            newer.Replace("workbook-v1.cat", "other.cat"), newer.Replace("uploaded", "new"),
+            Item("workbook-pilot-6.02.099/../../other"), Item("V.6.02.100") }) + "]";
+        Func<string, string> pick = pin =>
+        {
+            var release = select.Invoke(null, new object[] { System.Text.Encoding.UTF8.GetBytes(list), pin });
+            return (string)channel.GetProperty("Number", Instance).GetValue(release, null);
+        };
+        if (pick(null) != "6.02.019" || pick("6.2.18.0") != "6.02.018")
+            throw new Exception("Incorrect release selection.");
+        Reject(() => select.Invoke(null, new object[] { System.Text.Encoding.UTF8.GetBytes("[]"), null }));
     }
 
     private const BindingFlags Static = BindingFlags.Static | BindingFlags.NonPublic;
@@ -33,6 +72,23 @@ internal static class NativeWorkbookProbe
         throw new Exception("An unsafe deployment succeeded.");
     }
 
+    private static void CheckButtons(Assembly assembly, string version)
+    {
+        var create = assembly.GetType("Nadabas.NativeUpdate.UpdatePrompt", true).GetMethod("CreateDialog", Static);
+        using (var dialog = (Form)create.Invoke(null, new object[] { version }))
+        {
+            var layout = (TableLayoutPanel)dialog.Controls[0];
+            var buttons = (FlowLayoutPanel)layout.Controls[1];
+            var accept = (Button)buttons.Controls[0];
+            var skip = (Button)buttons.Controls[1];
+            if (!layout.Controls[0].Text.Contains(version) || buttons.Controls.Count != 2 ||
+                accept.Text != "OK" || accept.DialogResult != DialogResult.OK || dialog.AcceptButton != accept ||
+                skip.Text != "Skip update" || skip.DialogResult != DialogResult.No || dialog.CancelButton != null)
+                throw new Exception("Unexpected update prompt actions.");
+        }
+    }
+
+    [STAThread]
     private static void Main(string[] args)
     {
         string root = args[0], release = args[1];
@@ -55,8 +111,11 @@ internal static class NativeWorkbookProbe
             if (!System.Linq.Enumerable.SequenceEqual(File.ReadAllBytes(target), expected))
                 throw new Exception("Unexpected active workbook.");
         };
+        const string version = "6.02.017";
+        CheckButtons(assembly, version);
+        CheckDiscovery(assembly);
         Action<string, Func<bool>> apply = (name, closed) =>
-            deploy.Invoke(store, new object[] { Enum.Parse(operation, name), closed, verify, true });
+            deploy.Invoke(store, new object[] { Enum.Parse(operation, name), closed, verify, true, version });
         Func<bool> idle = () => true;
         var bundled = File.ReadAllBytes(Path.Combine(root, "native", "NADABAS.xlam"));
         require(bundled);
@@ -82,73 +141,107 @@ internal static class NativeWorkbookProbe
         Func<string> automatic = () => check(false, null);
         string cache = Path.Combine(root, "workbook-updates");
         var state = Path.Combine(cache, "state");
-        if (check(true, null) != "up-to-date" || feed.Requests != 1)
-            throw new Exception("The bundled workbook must not offer a downgrade.");
-        const string blocked = "6.02.014||||6.02.015|0";
-        apply("Restore", idle);
-        require(baseline);
-        File.WriteAllText(state, blocked);
-        apply("Install", idle);
-        require(bundled);
-        feed = new PilotFeed(receipt, bytes);
-        if (check(true, null) != "up-to-date" || feed.Requests != 1 ||
-            File.ReadAllText(state) != "6.02.016|6.02.014|||6.02.015|0")
-            throw new Exception("An older block interfered with the manual check.");
-        apply("Restore", idle);
-        require(baseline);
-        // Replay the previous signed pilot in the isolated fixture.
-        File.WriteAllText(state, "6.02.014|||||0");
-        File.Delete(Path.Combine(cache, "last-check"));
-        feed = new PilotFeed(receipt, bytes);
-        if (automatic() != "ready" || automatic() != "ready" || feed.Requests != 2)
+        var acquire = type.GetMethod("TryBeginCheck", Instance);
+        using (var owner = (FileStream)acquire.Invoke(store, null))
+            if (owner == null || acquire.Invoke(store, null) != null)
+                throw new Exception("Two update checks could own the same dialog.");
+        using (var next = (FileStream)acquire.Invoke(store, null))
+            if (next == null) throw new Exception("A closed check prevented retry.");
+
+        File.WriteAllText(state, "6.02.016|6.02.014|||6.02.015|0");
+        File.WriteAllBytes(Path.Combine(cache, "last-check"), BitConverter.GetBytes(DateTime.UtcNow.Ticks));
+        if (automatic() != "ready" || automatic() != "ready" || feed.Requests != 3)
             throw new Exception("Automatic signed update did not stage exactly once.");
-        require(baseline);
+        var offer = assembly.GetType("Nadabas.NativeUpdate.Program", true).GetMethod("OfferUpdate", Static);
+        int prompts = 0;
+        Func<bool, DialogResult, Func<bool>, Func<bool>, string> choose = (manual, choice, closed, wait) =>
+        {
+            Func<string, DialogResult> answer = offered =>
+            {
+                if (offered != version) throw new Exception("Wrong update version displayed.");
+                prompts++;
+                return choice;
+            };
+            return (string)offer.Invoke(null, new object[] { store, version, manual, verify, answer, closed, wait });
+        };
+        Func<bool> never = () => { throw new Exception("Unexpected Excel wait."); };
+        if (choose(false, DialogResult.Cancel, never, never) != "later" ||
+            choose(false, DialogResult.No, never, never) != "skipped" ||
+            choose(false, DialogResult.OK, never, never) != "skipped" || prompts != 2 ||
+            automatic() != "deferred" || feed.Requests != 3 ||
+            File.ReadAllText(state) != "6.02.016|6.02.014|||6.02.015|0")
+            throw new Exception("Dismiss or skip failed.");
+        require(bundled);
+        Reject(() => apply("Update", idle));
+        var throttle = Path.Combine(cache, "last-check-pilot-channel");
+        File.Delete(throttle);
+        feed = new PilotFeed(receipt, bytes);
+        if (automatic() != "skipped" || feed.Requests != 1)
+            throw new Exception("A skipped release was downloaded again.");
+        feed = new PilotFeed(receipt, bytes);
+        if (check(true, null) != "ready" || feed.Requests != 3)
+            throw new Exception("Manual check could not offer the skipped release.");
+        if (choose(true, DialogResult.OK, () => false, () => false) != "expired")
+            throw new Exception("An open Excel session was ignored.");
+        require(bundled);
+        Reject(() => deploy.Invoke(store, new object[] { Enum.Parse(operation, "Update"), idle, verify, true, "6.02.015" }));
         Reject(() => apply("Update", () => false));
         int checks = 0;
         Reject(() => apply("Update", () => ++checks == 1));
-        require(baseline);
-        string slot = Path.Combine(cache, "6.02.015", "NADABAS.xlam");
+        require(bundled);
+        string slot = Path.Combine(cache, version, "NADABAS.xlam");
         File.WriteAllBytes(slot, altered);
+        int before = prompts;
+        Reject(() => choose(true, DialogResult.OK, idle, never));
+        if (prompts != before) throw new Exception("Offered a tampered workbook.");
         Reject(() => apply("Update", idle));
         File.WriteAllBytes(slot, bytes);
-        require(baseline);
+        require(bundled);
         using (File.Open(Path.Combine(cache, "state.new"), FileMode.CreateNew, FileAccess.Write, FileShare.None))
             Reject(() => apply("Update", idle));
-        require(baseline);
-        File.Delete(Path.Combine(cache, "state.new"));
-        apply("Update", idle);
-        require(bytes);
-        if (automatic() != "deferred" || feed.Requests != 2) throw new Exception("Throttle failed.");
-        apply("Install", idle);
         require(bundled);
+        File.Delete(Path.Combine(cache, "state.new"));
+        bool exited = false;
+        if (choose(true, DialogResult.OK, () => exited, () => exited = true) != "installed")
+            throw new Exception("Accepted update did not run on close.");
+        require(bytes);
+        if (automatic() != "deferred" || feed.Requests != 3) throw new Exception("Needless automatic check.");
+        feed = new PilotFeed(receipt, bytes);
+        if (check(true, null) != "up-to-date" || feed.Requests != 1)
+            throw new Exception("The active version was offered again.");
+        apply("Install", idle);
+        require(bytes);
         Reject(() => apply("Restore", () => false));
         apply("Restore", idle);
-        require(baseline);
+        require(bundled);
         if (automatic() != "paused") throw new Exception("Pause ignored.");
         stage.Invoke(store, new object[] { receipt, bytes, verify });
-        apply("Update", idle);
-        require(baseline);
-        if (File.ReadAllText(Path.Combine(cache, "state")) != "6.02.014|||||1")
+        Reject(() => apply("Update", idle));
+        require(bundled);
+        if (File.ReadAllText(state) != "6.02.016||||6.02.015|1")
             throw new Exception("Restore did not pause updates.");
+        apply("Restore", idle);
+        require(baseline);
+        const string blocked = "6.02.014||||6.02.017|0";
         File.WriteAllText(state, blocked);
-        File.Delete(Path.Combine(cache, "last-check"));
+        File.Delete(Path.Combine(cache, "skip-" + version));
+        File.Delete(throttle);
         feed = new PilotFeed(receipt, bytes);
-        if (automatic() != "blocked" || feed.Requests != 1 || check(false, "6.02.015") != "blocked")
+        if (automatic() != "blocked" || feed.Requests != 2 || check(false, version) != "blocked")
             throw new Exception("Automatic check retried a blocked version.");
+        if (automatic() != "deferred" || feed.Requests != 2) throw new Exception("Throttle failed.");
         feed = new PilotFeed(receipt, bytes);
-        if (check(true, null) != "blocked" || feed.Requests != 1 || File.ReadAllText(state) != blocked)
+        if (check(true, null) != "blocked" || feed.Requests != 2 || File.ReadAllText(state) != blocked)
             throw new Exception("Manual check bypassed the confirmation.");
         feed = new PilotFeed(receipt, altered);
-        if (check(true, "6.02.015") == "ready" || File.ReadAllText(state) != blocked)
+        if (check(true, version) == "ready" || File.ReadAllText(state) != blocked)
             throw new Exception("Damaged download cleared the block.");
         feed = new PilotFeed(receipt, bytes);
-        if (check(true, "6.02.015") != "ready" || feed.Requests != 2)
+        if (check(true, version) != "ready" || feed.Requests != 3)
             throw new Exception("Verified retry failed.");
         require(baseline);
         apply("Update", idle);
         require(bytes);
-        apply("Restore", idle);
-        require(baseline);
-        Console.WriteLine("Verified signed staging, tamper rejection, session races, recovery, pause and explicit retry.");
+        Console.WriteLine("Verified one offer, dismiss, skip, manual retry, OK, session races, tamper rejection, recovery and pause.");
     }
 }

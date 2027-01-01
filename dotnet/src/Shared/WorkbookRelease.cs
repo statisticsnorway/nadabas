@@ -9,7 +9,7 @@ namespace Nadabas.PackageUpdate;
 // A dedicated prerelease tag keeps this pilot independent of the public Latest appcast.
 internal sealed class WorkbookRelease
 {
-#if NADABAS_TRIAL_017
+#if NADABAS_TRIAL_017 || NADABAS_NATIVE
     internal const string Tag = "compact-workbook-pilot-03";
 #else
     internal const string Tag = "compact-workbook-pilot-02";
@@ -31,7 +31,12 @@ internal sealed class WorkbookRelease
         Length = size;
         Hash = lines[3];
         if (!Regex.IsMatch(Hash, @"\A[0-9A-F]{64}\z")) throw new IOException("Invalid workbook digest.");
-#if NADABAS_PILOT_REPAIR
+#if NADABAS_DISCOVERY
+        // The first supported prerelease predates signed Windows catalogs.
+        // Later releases also require a publisher-signed catalog in the store.
+        if (System.Version.Parse(Version) <= System.Version.Parse(WorkbookPilotApproval.Version))
+            WorkbookPilotApproval.RequireRelease(Version, Hash);
+#elif NADABAS_PILOT_REPAIR
         WorkbookPilotApproval.RequireRelease(Version, Hash);
 #endif
         signature = Convert.FromBase64String(lines[4]);

@@ -107,9 +107,21 @@ if (args.Length == 5 && args[0] is "prepare-feed" or "prepare-workbook")
     var version = workbook ? WorkbookPilotApproval.Version : PackageJob.VerifyPackage(installer, false);
     if (workbook)
     {
-        if (tag != WorkbookRelease.Tag || lease.Length > WorkbookRelease.MaxBytes ||
-            Convert.ToHexString(SHA256.HashData(lease)) != WorkbookPilotApproval.Hash)
-            throw new IOException("Use the approved " + WorkbookPilotApproval.Version + " workbook and the dedicated compact pilot tag.");
+        var expected = WorkbookPilotApproval.Hash;
+        const string prefix = "workbook-pilot-";
+        if (tag.StartsWith(prefix, StringComparison.Ordinal))
+        {
+            version = WorkbookRelease.RequireVersion(tag[prefix.Length..]);
+            if (Version.Parse(version) <= Version.Parse("6.02.017"))
+                throw new IOException("Existing pilot tags and releases are immutable.");
+            using var approval = typeof(WorkbookRelease).Assembly.GetManifestResourceStream(tag + ".sha256")
+                ?? throw new IOException("This source revision has no approved digest for the requested pilot.");
+            using var reader = new StreamReader(approval);
+            expected = reader.ReadToEnd().Trim();
+        }
+        else if (tag != WorkbookRelease.Tag) throw new IOException("Unexpected pilot tag.");
+        if (lease.Length > WorkbookRelease.MaxBytes || Convert.ToHexString(SHA256.HashData(lease)) != expected)
+            throw new IOException("Use the approved " + version + " workbook.");
         PublisherTrust.Verify(installer);
     }
     if (lease.Length > SignedFeed.MaximumPackageBytes) throw new IOException("Package exceeds download limit.");
