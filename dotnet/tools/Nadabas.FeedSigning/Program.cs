@@ -104,15 +104,24 @@ if (args.Length == 5 && args[0] is "prepare-feed" or "prepare-workbook")
     if (Directory.Exists(output) || File.Exists(output)) throw new IOException("Output must be new.");
     using var lease = File.OpenRead(installer);
     var workbook = args[0] == "prepare-workbook";
+    var track = WorkbookRelease.Track.Legacy;
     var version = workbook ? WorkbookPilotApproval.Version : PackageJob.VerifyPackage(installer, false);
     if (workbook)
     {
         var expected = WorkbookPilotApproval.Hash;
-        const string prefix = "workbook-pilot-";
+        var prefix = tag.StartsWith(WorkbookRelease.PreviewPrefix, StringComparison.Ordinal)
+            ? WorkbookRelease.PreviewPrefix : WorkbookRelease.StablePrefix;
+        if (tag == "workbook-pilot-6.02.018") prefix = "workbook-pilot-";
         if (tag.StartsWith(prefix, StringComparison.Ordinal))
         {
             version = WorkbookRelease.RequireVersion(tag[prefix.Length..]);
-            if (Version.Parse(version) <= Version.Parse("6.02.017"))
+            track = prefix switch
+            {
+                WorkbookRelease.StablePrefix => WorkbookRelease.Track.Stable,
+                WorkbookRelease.PreviewPrefix => WorkbookRelease.Track.Preview,
+                _ => WorkbookRelease.Track.Legacy
+            };
+            if (track != WorkbookRelease.Track.Legacy && Version.Parse(version) <= Version.Parse("6.02.019"))
                 throw new IOException("Existing tags and releases are immutable.");
             using var approval = typeof(WorkbookRelease).Assembly.GetManifestResourceStream(tag + ".sha256")
                 ?? throw new IOException("This source revision has no approved digest for the requested workbook.");
@@ -136,7 +145,7 @@ if (args.Length == 5 && args[0] is "prepare-feed" or "prepare-workbook")
         if (!UpdateChannel.Bundled().TrustedKeys().Contains(key)) throw new IOException("This key is not trusted in the built updater. Rebuild before preparing a release.");
         if (workbook)
         {
-            var record = WorkbookRelease.Sign(version, package, privateKey);
+            var record = WorkbookRelease.Sign(version, package, privateKey, track);
             WorkbookRelease.Read(record, UpdateChannel.Bundled().TrustedKeys()).Verify(package);
             Directory.CreateDirectory(output);
             File.WriteAllBytes(Path.Combine(output, "NADABAS.xlam"), package);

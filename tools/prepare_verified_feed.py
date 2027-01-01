@@ -20,7 +20,11 @@ def check_workbook_release(args, repository):
         module.read_text(encoding="utf-8-sig"),
         re.MULTILINE,
     )
-    if not version or args.tag != "workbook-pilot-" + version[1]:
+    match = re.fullmatch(r"workbook-(stable|preview)-(\d{1,2}\.\d{2}\.\d{3})", args.tag)
+    legacy = args.tag == "workbook-pilot-6.02.018"
+    if not version or not (
+        (match and match[2] == version[1]) or (legacy and version[1] == "6.02.018")
+    ):
         raise ValueError("The release tag must match the committed VBA version.")
 
 
@@ -57,7 +61,10 @@ def main():
             "Commit and review the release changes before preparing a feed."
         )
     evidence = verify(repository, "HEAD", args.allowed_signers)
-    catalog = args.workbook and args.tag.startswith("workbook-pilot-")
+    catalog = args.workbook and args.tag not in {
+        "compact-workbook-pilot-02",
+        "compact-workbook-pilot-03",
+    }
     if catalog:
         check_workbook_release(args, repository)
     output = args.output.resolve()

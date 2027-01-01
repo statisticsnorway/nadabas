@@ -2,20 +2,32 @@
 
 ### Workbook releases
 
-A workbook-only update requires three assets on the same GitHub pre-release.
+A workbook-only update requires three assets on the same GitHub release.
 Keep the public **Latest** release unchanged.
 
 | Asset | Purpose |
 | --- | --- |
 | `NADABAS.xlam` | Excel add-in signed by the approved Office publisher |
-| `workbook-v1.txt` | Signed version, byte length, SHA-256 digest and signature over the workbook |
+| `workbook-v1.txt` | Signed channel, version, byte length, SHA-256 digest and signature over the workbook |
 | `workbook-v1.cat` | Timestamped Windows catalog signed by the approved publisher and covering the release record |
 
-Installed clients require the technical tag `workbook-pilot-<version>` and the
-existing receipt format. Use **NADABAS** followed by the version as the title.
-The updater selects a complete pre-release from the first 50 GitHub results,
-checks the signed version against the tag, and enforces the configured policy.
-The GitHub listing alone cannot authorize an update.
+Setup 6.2.19.2 and later use two channels. Each release needs its own new
+version number, even if the only change is promotion from preview to stable.
+
+| Audience | Exact tag | GitHub publication |
+| --- | --- | --- |
+| All users | `workbook-stable-<version>` | Regular release with **Set as the latest release** off |
+| Opted-in testers | `workbook-preview-<version>` | Pre-release |
+
+Setup 6.2.19.1 and earlier cannot follow these tags. Upgrade those clients
+with the signed installer once. Retire the previous `workbook-pilot-` tags
+without changing or deleting existing assets.
+
+The updater selects the highest eligible version among the first 50 public
+GitHub releases. Preview participants also receive newer stable versions.
+The release tag, pre-release flag and signed channel must agree. A signed
+receipt cannot move between channels. Keep all three asset names unchanged.
+A channel change never downgrades an installed version.
 
 Use a clean checkout of the SSH-approved source. The workbook builder
 `python -m tools.prepare_workbook_update` takes an approved template and a
@@ -25,7 +37,7 @@ preserves both ribbon definitions. The repository importer derives the
 code-only `NativeUpdate` module name from the filename.
 
 Verify the Office signature and record the uppercase digest of the final file
-in `dotnet/releases/workbook-pilot-<version>.sha256` before signing the release
+in `dotnet/releases/<exact-tag>.sha256` before signing the release
 commit. Use `tools/prepare_verified_feed.py --workbook` with the matching tag,
 trusted external signers, protected feed key, Windows SDK SignTool and a new
 output directory. Keep the signing evidence and private keys outside Git.

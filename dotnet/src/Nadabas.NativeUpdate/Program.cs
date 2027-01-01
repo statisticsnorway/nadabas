@@ -17,9 +17,9 @@ internal static partial class Program
     [STAThread]
     private static int Main(string[] args)
     {
-        if (args.Length != 1 || args[0] is not ("install" or "automatic" or "check" or "restore" or "verify-installed")) return 2;
+        if (args.Length != 1 || args[0] is not ("install" or "automatic" or "check" or "restore" or "verify-installed" or "channel")) return 2;
         var command = args[0];
-        bool interactive = command is "check" or "restore";
+        bool interactive = command is "check" or "restore" or "channel";
         bool reportFailure = interactive;
         try
         {
@@ -49,6 +49,8 @@ internal static partial class Program
                 if (interactive) Message("NADABAS is already checking for updates or waiting for Excel to close.");
                 return 0;
             }
+            if (command == "channel") return ChooseChannel();
+            if (interactive && !ConfirmResume(store)) return 0;
             FrameworkDownloadStatus Download(string? retry = null) =>
                 FrameworkWorkbookUpdates.Download(root, NativeBaseline, interactive,
                     CancellationToken.None, HttpHandler, (path, _) => VerifyPublisher(path), retry).GetAwaiter().GetResult();
@@ -68,6 +70,7 @@ internal static partial class Program
                 if (interactive) Message(result.Status switch
                 {
                     "up-to-date" => "NADABAS " + store.Status().active + " is up to date.",
+                    "no-release" => "NADABAS " + result.Version + " is installed. No updates are available on this channel.",
                     "paused" => "Updates are paused after recovery.",
                     "disabled" => "Updates are disabled by policy.",
                     "checking" => "Another update check is running.",
@@ -75,7 +78,7 @@ internal static partial class Program
                     "blocked" => "This update is blocked after a failed activation.",
                     _ => "Could not verify the update. Your installed add-in is unchanged. (" + result.Status + ")"
                 });
-                return result.Status is "up-to-date" or "deferred" or "checking" or "paused" or "disabled" or "skipped" ? 0 : 1;
+                return result.Status is "up-to-date" or "no-release" or "deferred" or "checking" or "paused" or "disabled" or "skipped" ? 0 : 1;
             }
 
             if (!interactive && !AutomaticEnabled()) return 0;
@@ -98,13 +101,49 @@ internal static partial class Program
         }
     }
 
+    private static bool ConfirmResume(WorkbookPilotStore store)
+    {
+        var status = store.Status();
+        if (!status.paused || !UpdatePolicy.Read().Enabled) return true;
+        var choice = MessageBox.Show(
+            "Updates were paused after restoring NADABAS " + status.active + ".\n\n" +
+            "Resume updates and check now? You can review each update before installing it.",
+            "NADABAS", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2);
+        if (choice != DialogResult.Yes) return false;
+        store.Resume(status.active, VerifyPublisher);
+        return true;
+    }
+
+    private static int ChooseChannel()
+    {
+        var policy = UpdatePolicy.Read();
+        if (!policy.Enabled || !policy.AllowPreview)
+        {
+            Message("Your organization manages the update channel.");
+            return 0;
+        }
+        var preview = !policy.IncludePreview;
+        var question = preview
+            ? "You receive stable updates only.\n\nInclude preview versions on this PC? " +
+              "These versions are for testing. Use copies of workbooks and databases."
+            : "Stop receiving preview updates on this PC?\n\nYour installed version will stay in place. " +
+              "Future updates will be stable releases only.";
+        if (MessageBox.Show(question, "NADABAS update channel", MessageBoxButtons.YesNo,
+            MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return 0;
+        Registry.SetValue(@"HKEY_CURRENT_USER\Software\NADABAS\Updates", "IncludePreview",
+            preview ? 1 : 0, RegistryValueKind.DWord);
+        Message(preview ? "Preview updates enabled. Select Check for updates to check now."
+            : "You will receive stable updates only.");
+        return 0;
+    }
+
     internal static string OfferUpdate(WorkbookPilotStore store, string version, bool manual,
         Action<string> verify, Func<string, DialogResult> prompt, Func<bool> closed, Func<bool> wait)
     {
         if (!manual && store.Skipped(version)) return "skipped";
         UpdatePolicy.Read().RequireAllowed(manual, version);
-        store.VerifyOffer(version, verify);
-        var choice = prompt(version);
+        var preview = store.VerifyOffer(version, verify);
+        var choice = prompt(preview ? version + " (preview)" : version);
         if (choice == DialogResult.No)
         {
             store.Skip(version);

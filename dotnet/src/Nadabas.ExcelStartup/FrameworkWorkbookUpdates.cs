@@ -51,10 +51,13 @@ namespace Nadabas.ExcelStartup
             var policy = UpdatePolicy.Read();
             if (!policy.Enabled || (!manual && !policy.Automatic)) return new() { Status = "disabled" };
             var store = new WorkbookPilotStore(root, baseline, keys);
+#if NADABAS_DISCOVERY
+            store.RefreshPending();
+#endif
             var state = store.Status();
             if (state.paused) return new() { Status = "paused" };
 #if NADABAS_DISCOVERY
-            const string lastCheck = "last-check-pilot-channel";
+            var lastCheck = policy.IncludePreview ? "last-check-preview" : "last-check-stable";
 #else
             const string lastCheck = "last-check";
 #endif
@@ -93,7 +96,9 @@ namespace Nadabas.ExcelStartup
                     byte[]? catalog = null;
 #if NADABAS_DISCOVERY
                     failure = "release-list";
-                    var selected = await PilotChannel.Discover(http, policy.PinnedVersion, deadline.Token).ConfigureAwait(false);
+                    var selected = await PilotChannel.Discover(http, policy, deadline.Token).ConfigureAwait(false);
+                    if (selected == null)
+                        return new() { Status = "no-release", Version = state.active };
                     if (Version.Parse(selected.Number) <= Version.Parse(state.active))
                         return new() { Status = "up-to-date", Version = state.active };
                     if (!manual && store.Skipped(selected.Number)) return new() { Status = "skipped" };
@@ -111,7 +116,7 @@ namespace Nadabas.ExcelStartup
                     failure = "release-invalid";
                     var release = WorkbookRelease.Read(receipt, keys);
 #if NADABAS_DISCOVERY
-                    if (release.Version != selected.Number) throw new IOException("The signed version does not match the publication.");
+                    if (release.Version != selected.Number || release.Channel != selected.Channel) throw new IOException("The signed version does not match the publication.");
 #endif
                     // An older release may still be blocked by a previous installation.
                     if (Version.Parse(release.Version) <= Version.Parse(state.active))
@@ -121,12 +126,9 @@ namespace Nadabas.ExcelStartup
                     if (retryVersion != null && retryVersion != release.Version) return new() { Status = "blocked" };
                     if (!MayActivate(release.Version)) return new() { Status = "disabled" };
 #if NADABAS_DISCOVERY
-                    if (selected.NeedsCatalog)
-                    {
-                        failure = "catalog-download";
-                        catalog = await ReleaseTransport.ReadBounded(http, new Uri(directory + PilotChannel.Catalog),
-                            PilotChannel.CatalogLimit, deadline.Token).ConfigureAwait(false);
-                    }
+                    failure = "catalog-download";
+                    catalog = await ReleaseTransport.ReadBounded(http, new Uri(directory + PilotChannel.Catalog),
+                        PilotChannel.CatalogLimit, deadline.Token).ConfigureAwait(false);
 #endif
                     failure = "workbook-download";
                     var bytes = await ReleaseTransport.ReadBounded(http, new Uri(directory + "NADABAS.xlam"), release.Length, deadline.Token).ConfigureAwait(false);

@@ -3,7 +3,7 @@ param(
     [Parameter(Mandatory)][string]$Workbook,
     [Parameter(Mandatory)][string]$Compiler,
     [Parameter(Mandatory)][string]$Output,
-    [ValidateSet('1.1.1','1.1.3','6.2.13.1','6.2.14.1','6.2.14.2','6.2.14.4','6.2.14.5','6.2.19.1','6.2.15.1')][string]$PackageVersion = '6.2.19.1',
+    [ValidateSet('1.1.1','1.1.3','6.2.13.1','6.2.14.1','6.2.14.2','6.2.14.4','6.2.14.5','6.2.19.2','6.2.15.1')][string]$PackageVersion = '6.2.19.2',
     [string]$BundledWorkbook,
     [string]$WorkbookReleaseDirectory,
     [string]$Pilot110Payload,
@@ -15,8 +15,8 @@ $ErrorActionPreference = 'Stop'
 $repo = Split-Path $PSScriptRoot
 $publisher = 'A70F7882B2F9F5C6D23A22C8AEC70211854B9EAF'
 $digest = 'B51B3689F3391A6951DCB01533D93636BB9EC860FC6ECBE785C070E55EE6789A'
-$native = $PackageVersion -eq '6.2.19.1'
-if ($native -ne [bool]$BundledWorkbook) { throw 'Only Setup 6.2.19.1 requires -BundledWorkbook with the approved 6.02.019 file.' }
+$native = $PackageVersion -eq '6.2.19.2'
+if ($native -ne [bool]$BundledWorkbook) { throw 'Only Setup 6.2.19.2 requires -BundledWorkbook with the approved 6.02.019 file.' }
 $repair = $native -or $PackageVersion -eq '6.2.14.5'
 $compact = $repair -or $PackageVersion -eq '6.2.14.4'
 $passwordFix = $compact -or $PackageVersion -in @('6.2.14.1','6.2.14.2')

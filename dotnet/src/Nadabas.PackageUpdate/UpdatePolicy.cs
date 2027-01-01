@@ -7,6 +7,11 @@ namespace Nadabas.PackageUpdate;
 
 internal sealed record UpdatePolicy(bool Enabled, bool Automatic, string? PinnedVersion)
 {
+#if NADABAS_DISCOVERY
+    internal bool AllowPreview { get; init; }
+    internal bool IncludePreview { get; init; }
+#endif
+
     internal void RequireAllowed(bool manual, string? version = null)
     {
         if (!Enabled || (!manual && !Automatic)) throw new IOException("Updates are disabled by policy or user preference.");
@@ -31,7 +36,12 @@ internal sealed record UpdatePolicy(bool Enabled, bool Automatic, string? Pinned
         if (rawPin is not null && rawPin is not string) throw new IOException("Invalid IT version pin.");
         var pin = rawPin as string;
         if (pin is { Length: > 0 }) _ = PackageRules.Normalize(pin);
-        return new(Flag(policy, "Enabled", true), Flag(policy, "Automatic", true) && Flag(user, "Automatic", true),
+        var result = new UpdatePolicy(Flag(policy, "Enabled", true), Flag(policy, "Automatic", true) && Flag(user, "Automatic", true),
             string.IsNullOrEmpty(pin) ? null : pin);
+#if NADABAS_DISCOVERY
+        var allow = Flag(policy, "AllowPreview", true);
+        result = result with { AllowPreview = allow, IncludePreview = allow && Flag(user, "IncludePreview", false) };
+#endif
+        return result;
     }
 }

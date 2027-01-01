@@ -1,7 +1,7 @@
 ; Direct registration loads only the signed XLAM. Older installers used an XLL.
 #define FrameworkPilot
 #define FrameworkVbaHandoff
-#if PackageVersion == "6.2.19.1"
+#if PackageVersion == "6.2.19.2"
   #define NativePilot
 #endif
 #if (PackageVersion == "6.2.14.4") || (PackageVersion == "6.2.14.5") || defined(NativePilot)
@@ -118,6 +118,7 @@ Source: "{#PayloadDir}\x64.txt"; DestDir: "{app}"; DestName: "excel-architecture
 [Icons]
 Name: "{userprograms}\NADABAS\Restore NADABAS"; Filename: "{app}\native\Nadabas.NativeUpdate.exe"; Parameters: "restore"
 Name: "{userprograms}\NADABAS\Check for updates"; Filename: "{app}\native\Nadabas.NativeUpdate.exe"; Parameters: "check"
+Name: "{userprograms}\NADABAS\Update channel"; Filename: "{app}\native\Nadabas.NativeUpdate.exe"; Parameters: "channel"
 Name: "{userstartup}\NADABAS Updates"; Filename: "{app}\native\Nadabas.NativeUpdate.exe"; Parameters: "automatic"
 [Run]
 Filename: "{app}\native\Nadabas.NativeUpdate.exe"; Parameters: "automatic"; Flags: nowait skipifsilent

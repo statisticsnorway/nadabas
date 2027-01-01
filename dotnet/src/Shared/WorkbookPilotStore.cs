@@ -50,7 +50,7 @@ internal sealed partial class WorkbookPilotStore
         internal bool Paused;
     }
 
-    private State Read()
+    private State Read(bool requireValid = false)
     {
         if (!File.Exists(StatePath)) return new State { Active = baseline };
         if (new FileInfo(StatePath).Length <= 256)
@@ -66,6 +66,7 @@ internal sealed partial class WorkbookPilotStore
                 catch (IOException) { }
             }
         }
+        if (requireValid) throw new IOException("Invalid update journal. Repair the installation.");
         return new State { Active = baseline, Paused = true };
     }
 
@@ -127,6 +128,7 @@ internal sealed partial class WorkbookPilotStore
 #if NADABAS_DISCOVERY
             if (catalog != null)
                 File.WriteAllBytes(Plain(Path.Combine(temporary, PilotChannel.Catalog)), catalog);
+            RequireChannel(release);
             using (var proof = File.OpenRead(record)) VerifyCatalogFor(temporary, proof, release);
 #endif
             using (var lease = File.OpenRead(book)) verifyPublisher(book);
@@ -144,7 +146,8 @@ internal sealed partial class WorkbookPilotStore
             if (!Directory.Exists(slot)) Directory.Move(temporary, slot);
             // Reuse an orphan from an interrupted stage only after re-verifying its bytes.
             using var existing = VerifySlot(release.Version, out var verified);
-            if (verified.Hash != release.Hash) throw new IOException("Published workbook version changed.");
+            if (verified.Hash != release.Hash || verified.Channel != release.Channel)
+                throw new IOException("Published workbook version changed.");
             // Commit consent and the verified replacement together, never unblock on failure.
             if (retryVersion != null) s.Blocked = "";
             s.Pending = release.Version;
@@ -164,7 +167,7 @@ internal sealed partial class WorkbookPilotStore
         }
     }
 
-    internal FileStream VerifySlot(string version, out WorkbookRelease verified)
+    internal FileStream VerifySlot(string version, out WorkbookRelease verified, bool requireChannel = false)
     {
         var dir = Slot(version);
         using var receipt = File.OpenRead(Plain(Path.Combine(dir, WorkbookRelease.Receipt)));
@@ -172,6 +175,7 @@ internal sealed partial class WorkbookPilotStore
         if (verified.Version != version) throw new IOException("Workbook slot version mismatch.");
 #if NADABAS_DISCOVERY
         VerifyCatalogFor(dir, receipt, verified);
+        if (requireChannel) RequireChannel(verified);
 #endif
         var lease = File.OpenRead(Plain(Path.Combine(dir, "NADABAS.xlam")));
         try { verified.Verify(Bytes(lease, WorkbookRelease.MaxBytes)); return lease; }

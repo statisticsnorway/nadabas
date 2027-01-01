@@ -6,7 +6,8 @@ param(
     [Parameter(Mandatory)][string]$PreviousSignedPayload,
     [Parameter(Mandatory)][string]$PreviousNativePayload,
     [Parameter(Mandatory)][string]$Previous016Payload,
-    [Parameter(Mandatory)][string]$PreviousSetupPayload
+    [Parameter(Mandatory)][string]$PreviousSetupPayload,
+    [Parameter(Mandatory)][string]$Setup191Payload
 )
 $ErrorActionPreference = 'Stop'
 $dir = (Resolve-Path -LiteralPath $BuildDirectory).Path
@@ -17,7 +18,7 @@ $testProfile = Join-Path $dir 'test-profile'
 $root = Join-Path $testProfile 'installation'
 $scope = 'HKCU:\Software\NADABAS\NativePilotSmoke'
 $uninstall = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\NadabasNativePilotSmoke_is1'
-if ($record.packageVersion -ne '6.2.19.1' -or $record.vbaVersion -ne '6.02.019' -or $installer.Count -ne 1 -or
+if ($record.packageVersion -ne '6.2.19.2' -or $record.vbaVersion -ne '6.02.019' -or $installer.Count -ne 1 -or
     $record.smokeRoot -ne $root -or (Test-Path -LiteralPath $testProfile) -or
     (Test-Path -LiteralPath $scope) -or (Test-Path -LiteralPath $uninstall) -or
     @(Get-Process -Name EXCEL -ErrorAction SilentlyContinue).Count) { throw 'Use a fresh isolated test build with Excel closed.' }
@@ -74,6 +75,15 @@ foreach ($arch in 'x64','x86') {
     if ($arch -eq 'x64') {
         & $probe $root
         if ($LASTEXITCODE) { throw 'Setup and recovery checks failed.' }
+        # The previous signed Setup includes exactly the same two workbooks.
+        $helper = Join-Path $root 'native\Nadabas.NativeUpdate.exe'
+        Copy-Item -LiteralPath (Join-Path $Setup191Payload 'Nadabas.NativeUpdate.exe') -Destination $helper -Force
+        if ((Get-FileHash -LiteralPath $helper).Hash -ne '2292EA461BD9264B3C184B1DE41244CD66CF3E5612A293A8AAFA302A8BDA4EF1') {
+            throw 'Use the signed 6.2.19.1 helper.'
+        }
+        Invoke-NativeFixture $setup $flags $true
+        if ((Get-FileHash -LiteralPath $helper).Hash -ne $record.updateHelperSha256) { throw '6.2.19.1 upgrade failed.' }
+        Write-Output 'Verified 6.2.19.1 upgrade and workbook preservation.'
         # A PC already on 6.02.018 through the signed 6.2.16.3 updater.
         $journal = Join-Path $root 'workbook-updates\state'
         foreach ($item in 'Nadabas.NativeUpdate.exe','Nadabas.NativeUpdate.exe.config','Chaos.NaCl.dll') {

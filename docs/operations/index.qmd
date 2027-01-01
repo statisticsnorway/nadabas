@@ -25,7 +25,13 @@ group of the **NADABAS** tab.
   **Check for updates**. Close the prompt to decide later.
 - To restore a previous version, close Excel and use **Start > NADABAS >
   Restore NADABAS**. This works offline and pauses further updates. It does
-  not restore your workbooks or database.
+  not restore your workbooks or database. To resume, select **Check for
+  updates** and confirm when prompted.
+
+Setup 6.2.19.2 receives stable releases by default. Only testers should opt
+into preview releases through **Start > NADABAS > Update channel**.
+Switching back leaves the current workbook installed until a newer stable
+release is available.
 
 For network and policy requirements, see [Deploy NADABAS updates on Windows](update-deployment.qmd).
 
@@ -98,7 +104,7 @@ updates the local mirror.
 Publish approved stable releases as **Latest** in `statisticsnorway/nadabas`
 so users and the legacy VBA version check can find them. The tag must contain
 the same numeric value as `InterfaceVersionUpdate.CURRENT_VERSION`, for example
-`v6.02.005`. Managed workbook updates use a separate pre-release channel and
+`v6.02.005`. Managed workbook updates use separate release tags and
 leave Latest pointing to the stable release.
 
 When a pull request from a branch whose name starts with `release_` is merged

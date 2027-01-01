@@ -35,6 +35,7 @@ const
   PreviousBundle = '404F970BA7DD61E674AE1CA9D0FD1C823EF3A78AE8EBF1A4154F4005C6EF2139';
   Helper146 = '63FE8FABD62BFC92089768E915D87C89EA111C37BF4215833A0DC985B4FD2885';
   Helper161 = '6B011509980A1576C0F408B466842080E7D8FBE434934CAF3D9AD430B9BAC963';
+  Helper191 = '2292EA461BD9264B3C184B1DE41244CD66CF3E5612A293A8AAFA302A8BDA4EF1';
   Helper163 = '60581BF605C3B854D97DFDCA1A76CB09241CFFD6D53C2B27190159F7EB293F7C';
 
 procedure VerifyPayload(AllowPrevious: Boolean);
@@ -75,14 +76,19 @@ begin
     else if FileExists(Bundle) then RaiseException('Unexpected NADABAS files. Contact IT support.');
     RequireNativeFile(NativeHelper + '.config', '051099983B896673909E01A1F631B6652ABB88DA95C9F06F3EFEF4BE033091FA');
     RequireNativeFile(ExpandConstant('{app}\native\Chaos.NaCl.dll'), '9C8E85AB35214F1684F1A9CF80098AAC0AF643976B353B067C841D852AB44E7B');
+  end else if AllowPrevious and (HelperDigest = Helper191) then begin
+    RequireNativeFile(ExpandConstant('{app}\NADABAS.xlam'), PilotWorkbookHash);
+    RequireNativeFile(Bundle, '{#BundledHash}');
+    RequireNativeFile(NativeHelper + '.config', '{#ConfigHash}');
+    RequireNativeFile(ExpandConstant('{app}\native\Chaos.NaCl.dll'), '{#ChaosHash}');
   end else VerifyNativeTools;
   Digest := UpperCase(GetSHA256OfFile(LoaderPath));
   if (Digest <> PilotWorkbookHash) and (Digest <> '{#BundledHash}') and
      (Digest <> '{#Pilot014WorkbookHash}') and (Digest <> PreviousBundle) and
      (Digest <> '34756EF3706C6EB40C1B5F6CCF81F673376508289AB842C165D9FE03FF846A30') and
      (Digest <> 'B7C2C0CF38EC66BFCF8220CE86DDB06D3870D6149DE7EA63A3281FED4756402F') then begin
-    // The pinned 6.2.16.3 helper also supports catalog verification.
-    if not (AllowPrevious and (HelperDigest = Helper163)) then VerifyNativeTools;
+    // Both pinned helpers support catalog verification.
+    if not (AllowPrevious and ((HelperDigest = Helper163) or (HelperDigest = Helper191))) then VerifyNativeTools;
     if not Exec(NativeHelper, 'verify-installed', '', SW_HIDE, ewWaitUntilTerminated, Code) or (Code <> 0) then
       RaiseException('Cannot verify the active Excel add-in.');
   end;

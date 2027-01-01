@@ -1,6 +1,6 @@
 # Install and update NADABAS for Excel
 
-NADABAS Setup 6.2.19.1 installs workbook 6.02.019 and a separate updater.
+NADABAS Setup 6.2.19.2 installs workbook 6.02.019 and a separate updater.
 If your organization already installed this version, go straight to
 **Update NADABAS**. Future workbook updates do not require another installer.
 
@@ -15,6 +15,11 @@ If your organization already installed this version, go straight to
    confirm version **6.02.019** or a newer installed version.
 
 ## Update NADABAS
+
+You receive stable releases by default. Only invited testers should turn on
+preview updates under **Start > NADABAS > Update channel**. Use the same
+shortcut to return to stable updates. This leaves the installed version in
+place until a newer stable version is available.
 
 When automatic checks are enabled, NADABAS checks after interactive setup
 and when you sign in to Windows, at most once every six hours. Opening Excel
@@ -41,3 +46,9 @@ Save your work, close Excel and choose **Start > NADABAS > Restore NADABAS**.
 This restores a verified earlier version and pauses updates. Reopen Excel
 and check **NADABAS > About**. Tell your support contact which version you
 restored and what happened.
+
+When you are ready, choose **Check for updates** and select **Yes** to
+resume updates. Select **No** to stay on the restored version. Resuming
+does not change your automatic check preferences or install a workbook.
+If you need to return to the bundled 6.02.019 after restoring 6.02.018,
+close Excel and run the signed Setup again.

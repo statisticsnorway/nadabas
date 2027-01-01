@@ -6,7 +6,7 @@ using Chaos.NaCl;
 
 namespace Nadabas.PackageUpdate;
 
-// A dedicated prerelease tag keeps this pilot independent of the public Latest appcast.
+// The routing decision is covered by the receipt signature and publisher catalog.
 internal sealed class WorkbookRelease
 {
 #if NADABAS_TRIAL_017 || NADABAS_NATIVE
@@ -18,6 +18,12 @@ internal sealed class WorkbookRelease
     internal const string Receipt = "workbook-v1.txt";
     internal const int MaxBytes = 16 * 1024 * 1024;
     private const string Format = "NADABAS-Workbook-Pilot/1";
+    private const string StableHeader = "NADABAS-Workbook/2/stable";
+    private const string PreviewHeader = "NADABAS-Workbook/2/preview";
+    internal const string StablePrefix = "workbook-stable-";
+    internal const string PreviewPrefix = "workbook-preview-";
+    internal enum Track { Legacy, Stable, Preview }
+    internal Track Channel { get; }
     internal string Version { get; }
     internal int Length { get; }
     internal string Hash { get; }
@@ -25,6 +31,13 @@ internal sealed class WorkbookRelease
 
     private WorkbookRelease(string[] lines, byte[] key)
     {
+        Channel = lines[0] switch
+        {
+            Format => Track.Legacy,
+            StableHeader => Track.Stable,
+            PreviewHeader => Track.Preview,
+            _ => throw new IOException("Unsupported workbook release.")
+        };
         Version = RequireVersion(lines[1]);
         if (!int.TryParse(lines[2], NumberStyles.None, CultureInfo.InvariantCulture, out var size) || size < 1 || size > MaxBytes)
             throw new IOException("Invalid workbook size.");
@@ -53,9 +66,16 @@ internal sealed class WorkbookRelease
         return BitConverter.ToString(hash.ComputeHash(bytes)).Replace("-", "");
     }
 
-    internal static byte[] Sign(string version, byte[] bytes, byte[] signingKey)
+    internal static byte[] Sign(string version, byte[] bytes, byte[] signingKey, Track channel = Track.Legacy)
     {
-        var body = string.Join("\n", Format, RequireVersion(version), bytes.Length.ToString(CultureInfo.InvariantCulture),
+        var header = channel switch
+        {
+            Track.Stable => StableHeader,
+            Track.Preview => PreviewHeader,
+            Track.Legacy => Format,
+            _ => throw new IOException("Unsupported release channel.")
+        };
+        var body = string.Join("\n", header, RequireVersion(version), bytes.Length.ToString(CultureInfo.InvariantCulture),
             Digest(bytes), Convert.ToBase64String(Ed25519.Sign(bytes, signingKey)));
         return Encoding.ASCII.GetBytes(body + "\n" + Convert.ToBase64String(Ed25519.Sign(Encoding.ASCII.GetBytes(body), signingKey)));
     }
@@ -64,7 +84,7 @@ internal sealed class WorkbookRelease
     {
         if (receipt.Length > 1024 || receipt.Any(b => b > 127)) throw new IOException("Invalid workbook release record.");
         var lines = Encoding.ASCII.GetString(receipt).Split('\n');
-        if (lines.Length != 6 || lines[0] != Format) throw new IOException("Unsupported workbook release.");
+        if (lines.Length != 6) throw new IOException("Unsupported workbook release.");
         var signed = Encoding.ASCII.GetBytes(string.Join("\n", lines.Take(5)));
         var proof = Convert.FromBase64String(lines[5]);
         var key = keys.Select(Convert.FromBase64String).FirstOrDefault(k =>

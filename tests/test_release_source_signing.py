@@ -2,12 +2,32 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 import prepare_verified_feed
 from verify_release_source import verify
+
+
+@pytest.mark.parametrize("channel", ["stable", "preview"])
+def test_workbook_channels_require_exact_source_and_tag(tmp_path, channel):
+    module = tmp_path / "vba/modules/InterfaceVersionUpdate.bas"
+    module.parent.mkdir(parents=True)
+    module.write_text('Private Const CURRENT_VERSION As String = "6.02.020"\n')
+    tool = tmp_path / "signtool.exe"
+    tool.touch()
+    args = SimpleNamespace(sign_tool=tool, tag=f"workbook-{channel}-6.02.020")
+    prepare_verified_feed.check_workbook_release(args, tmp_path)
+    for tag in (
+        "workbook-pilot-6.02.020",
+        "workbook-stable-6.02.021",
+        "workbook-preview-6.02.020-extra",
+    ):
+        args.tag = tag
+        with pytest.raises(ValueError, match="committed VBA version"):
+            prepare_verified_feed.check_workbook_release(args, tmp_path)
 
 
 @pytest.mark.parametrize("option", ["--workbook", "--pilot-workbook"])

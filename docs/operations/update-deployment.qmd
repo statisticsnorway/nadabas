@@ -9,8 +9,9 @@ is available to users of the legacy VBA installer. That add-in can notify users
 about a release. They install it manually.
 
 Organizations using **NADABAS for Excel** can provide a signed Windows Setup
-with a separate workbook updater. This updater uses signed GitHub pre-releases
-and does not follow the public Latest link. Existing managed installations
+with a separate workbook updater. Setup 6.2.19.2 follows signed stable
+workbook releases by default. Testers can also enable signed previews.
+Both channels operate independently of the public Latest link. Existing managed installations
 receive new workbooks without running Setup again. Changes to the installer,
 updater or trust configuration require a reviewed installation package.
 
@@ -36,11 +37,13 @@ Both Excel architectures use the 64-bit registry view on 64-bit Windows.
 | `Enabled` | DWORD | Default `1`. Set `0` to disable checks and update activation. |
 | `Automatic` | DWORD | Default `1`. Set `0` to allow only manual checks. |
 | `PinnedVersion` | REG_SZ | Optional exact workbook version permitted for activation. The updater does not downgrade a newer installation. |
+| `AllowPreview` | DWORD | Set `0` to prohibit previews. The default permits opt-in through **Update channel**. |
 
 A user can also turn off background checks through the NADABAS preference
 or `Automatic=0` under `HKCU\Software\NADABAS\Updates`. The manual command
 bypasses the timer and background preferences. It still respects machine
-policy, the selected version and the pause after recovery.
+policy, the selected version and the pause after recovery. Users can lift the
+pause by choosing **Check for updates** and confirming the prompt.
 
 ## Support and recovery
 

@@ -62,6 +62,26 @@ internal static class NativeWorkbookProbe
         Reject(() => select.Invoke(null, new object[] { System.Text.Encoding.UTF8.GetBytes("[]"), null }));
     }
 
+    private static void CheckChannels(Assembly assembly)
+    {
+        var channel = assembly.GetType("Nadabas.PackageUpdate.PilotChannel", true);
+        var select = channel.GetMethod("Select", Static);
+        string stable = Item("workbook-stable-6.02.021").Replace("\"prerelease\":true", "\"prerelease\":false");
+        var list = "[" + String.Join(",", new[] {
+            stable, Item("workbook-preview-6.02.022"), Item("workbook-pilot-6.02.099"),
+            Item("workbook-stable-6.02.098"), Item("workbook-preview-6.02.097").Replace("uploaded", "new"),
+            stable.Replace("021", "096").Replace("workbook-v1.cat", "other.cat"),
+            stable.Replace("021", "095").Replace("\"draft\":false", "\"draft\":true"),
+            Item("workbook-preview-6.02.094/../../other") }) + "]";
+        Func<bool, string, string> pick = (preview, pin) =>
+        {
+            var release = select.Invoke(null, new object[] { System.Text.Encoding.UTF8.GetBytes(list), pin, preview });
+            return (string)channel.GetProperty("Number", Instance).GetValue(release, null);
+        };
+        if (pick(false, null) != "6.02.021" || pick(true, null) != "6.02.022" || pick(true, "6.2.21.0") != "6.02.021")
+            throw new Exception("Unexpected channel selection.");
+    }
+
     private const BindingFlags Static = BindingFlags.Static | BindingFlags.NonPublic;
     private const BindingFlags Instance = BindingFlags.Instance | BindingFlags.NonPublic;
 
@@ -92,7 +112,7 @@ internal static class NativeWorkbookProbe
     {
         const string recovery = "6.02.018", current = "6.02.019";
         CheckButtons(assembly, "6.02.020");
-        CheckDiscovery(assembly);
+        CheckChannels(assembly);
         var type = assembly.GetType("Nadabas.PackageUpdate.WorkbookPilotStore", true);
         var operation = type.GetNestedType("Operation", BindingFlags.NonPublic);
         var keys = assembly.GetType("Nadabas.ExcelStartup.FrameworkWorkbookUpdates", true)
@@ -122,6 +142,11 @@ internal static class NativeWorkbookProbe
             throw new Exception("An interrupted state write changed the active file.");
         if (apply("Restore", () => true) != recovery || !active(baseline) || !File.ReadAllText(state).EndsWith("|1"))
             throw new Exception("Offline restore failed.");
+        var resume = type.GetMethod("Resume", Instance);
+        Reject(() => resume.Invoke(store, new object[] { current, verify }));
+        resume.Invoke(store, new object[] { recovery, verify });
+        if (!active(baseline) || !File.ReadAllText(state).EndsWith("|0"))
+            throw new Exception("Resume failed.");
         if (apply("Install", () => true) != current || !active(bundled))
             throw new Exception("Reinstall failed.");
         Console.WriteLine("Verified update prompt, catalog discovery, open Excel, interruption, restore and repair.");

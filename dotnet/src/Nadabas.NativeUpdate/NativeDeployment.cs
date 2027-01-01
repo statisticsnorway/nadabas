@@ -24,6 +24,40 @@ internal sealed partial class WorkbookPilotStore
         digest == WorkbookPilotApproval.Hash || digest == Legacy014 || digest == Legacy016;
 
 #if NADABAS_DISCOVERY
+    private static bool Eligible(WorkbookRelease release) =>
+        release.Channel == WorkbookRelease.Track.Stable ||
+        (release.Channel == WorkbookRelease.Track.Preview && UpdatePolicy.Read().IncludePreview);
+
+    private static void RequireChannel(WorkbookRelease release)
+    {
+        if (!Eligible(release)) throw new IOException("The update channel is no longer allowed.");
+    }
+
+    // Ignore pending offers from a previous channel, including the old pilot.
+    // Keep the signed files available to verify installed and recovery versions.
+    internal void RefreshPending()
+    {
+        using var gate = Gate();
+        var state = Read();
+        if (state.Pending == "" || state.Paused || state.Trial != "") return;
+        using var book = VerifySlot(state.Pending, out var release);
+        if (Eligible(release)) return;
+        state.Pending = "";
+        Write(state);
+    }
+
+    internal void Resume(string expectedActive, Action<string> verifyPublisher)
+    {
+        using var gate = Gate();
+        var state = Read(requireValid: true);
+        if (!state.Paused || state.Active != expectedActive || state.Pending != "" || state.Trial != "")
+            throw new IOException("Recovery state changed.");
+        UpdatePolicy.Read().RequireAllowed(true);
+        RequireInstalled(Plain(Path.Combine(root, "AddIn", "NADABAS.xlam")), state, verifyPublisher);
+        state.Paused = false;
+        Write(state);
+    }
+
     private static void VerifyCatalogFor(string folder, FileStream proof, WorkbookRelease release)
     {
         if (release.Version == WorkbookPilotApproval.Version)
@@ -90,15 +124,16 @@ internal sealed partial class WorkbookPilotStore
         Write(state);
     }
 
-    internal void VerifyOffer(string version, Action<string> verifyPublisher)
+    internal bool VerifyOffer(string version, Action<string> verifyPublisher)
     {
         using var gate = Gate();
         var state = Read();
         if (state.Paused || state.Pending != version || state.Blocked == version || state.Trial != "" ||
             Version.Parse(version) <= Version.Parse(state.Active))
             throw new IOException("The pending update changed.");
-        using var file = VerifySlot(version, out _);
+        using var file = VerifySlot(version, out var offer, requireChannel: true);
         verifyPublisher(file.Name);
+        return offer.Channel == WorkbookRelease.Track.Preview;
     }
 
     internal enum Operation { Install, Update, Restore }
@@ -142,7 +177,7 @@ internal sealed partial class WorkbookPilotStore
         {
             _ when version == BundledVersion => File.OpenRead(Plain(Path.Combine(root, "native", "NADABAS.xlam"))),
             _ when version == baseline => File.OpenRead(Plain(Path.Combine(root, "NADABAS.xlam"))),
-            _ => VerifySlot(version, out _)
+            _ => VerifySlot(version, out _, requireChannel: true)
         };
         source.Position = 0;
         var bytes = Bytes(source, WorkbookRelease.MaxBytes);
@@ -181,7 +216,7 @@ internal sealed partial class WorkbookPilotStore
             Version.Parse(state.Previous) >= Version.Parse(state.Active)) return BundledVersion;
         try
         {
-            using var previous = VerifySlot(state.Previous, out _);
+            using var previous = VerifySlot(state.Previous, out _, requireChannel: true);
             return state.Previous;
         }
         catch (IOException) { return BundledVersion; }

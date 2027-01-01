@@ -5,7 +5,7 @@
     <OutputType>WinExe</OutputType>
     <UseWindowsForms>true</UseWindowsForms>
     <Prefer32Bit>false</Prefer32Bit>
-    <Version>6.2.19.1</Version>
+    <Version>6.2.19.2</Version>
     <Product>NADABAS for Excel</Product>
     <AssemblyTitle>NADABAS Updates</AssemblyTitle>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
