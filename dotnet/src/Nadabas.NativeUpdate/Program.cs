@@ -39,7 +39,7 @@ internal static partial class Program
             {
                 if (!ExcelClosed()) { Message("Save your work and close all Excel windows first."); return 1; }
                 var restored = store.Deploy(Operation.Restore, ExcelClosed, VerifyPublisher);
-                Message("NADABAS " + restored + " restored. Pilot updates are paused.");
+                Message("NADABAS " + restored + " restored. Updates are paused.");
                 return 0;
             }
             if (!interactive && !AutomaticEnabled()) return 0;
@@ -67,11 +67,11 @@ internal static partial class Program
             {
                 if (interactive) Message(result.Status switch
                 {
-                    "up-to-date" => "NADABAS " + store.Status().active + " is up to date on the pilot channel.",
+                    "up-to-date" => "NADABAS " + store.Status().active + " is up to date.",
                     "paused" => "Updates are paused after recovery.",
                     "disabled" => "Updates are disabled by policy.",
                     "checking" => "Another update check is running.",
-                    "release-list" => "NADABAS could not read the GitHub pilot release list. Your current version is unchanged. Try again later.",
+                    "release-list" => "NADABAS could not check GitHub for updates. Your current version is unchanged. Try again later.",
                     "blocked" => "This update is blocked after a failed activation.",
                     _ => "Could not verify the update. Your installed add-in is unchanged. (" + result.Status + ")"
                 });

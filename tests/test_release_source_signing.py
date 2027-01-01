@@ -6,7 +6,48 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+import prepare_verified_feed
 from verify_release_source import verify
+
+
+@pytest.mark.parametrize("option", ["--workbook", "--pilot-workbook"])
+def test_workbook_catalog_requires_matching_signed_source(
+    tmp_path, monkeypatch, option
+):
+    module = tmp_path / "vba/modules/InterfaceVersionUpdate.bas"
+    module.parent.mkdir(parents=True)
+    module.write_text('Private Const CURRENT_VERSION As String = "6.02.018"\n')
+    tool = tmp_path / "signtool.exe"
+    tool.touch()
+    monkeypatch.setattr(
+        prepare_verified_feed, "__file__", str(tmp_path / "tools/feed.py")
+    )
+    monkeypatch.setattr(subprocess, "check_output", lambda *a, **kw: "")
+    monkeypatch.setattr(prepare_verified_feed, "verify", lambda *args: {})
+    calls = []
+    monkeypatch.setattr(subprocess, "run", lambda args, **kw: calls.append(args))
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "prepare_verified_feed.py",
+            option,
+            str(tmp_path / "NADABAS.xlam"),
+            "--allowed-signers",
+            "allowed",
+            "--feed-key",
+            "key",
+            "--sign-tool",
+            str(tool),
+            "--output",
+            str(tmp_path / "output"),
+            "--tag",
+            "workbook-pilot-6.02.019",
+        ],
+    )
+    with pytest.raises(ValueError, match="committed VBA version"):
+        prepare_verified_feed.main()
+    assert not calls
 
 
 @pytest.mark.skipif(

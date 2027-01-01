@@ -35,7 +35,7 @@ and publish it as **Latest** so the client discovers it.
 
 The earlier trial used local Setup 6.2.14.2, which reports workbook version
 6.02.014. The proposed target was `v6.02.015` with
-[Setup 6.2.15.1](INSTALL-NADABAS.md). The
+[Setup 6.2.15.1](INSTALL-6.2.15.1.md). The
 [compact workbook pilot](COMPACT-WORKBOOK-PILOT.md) uses a dedicated
 pre-release and leaves **Latest** on the stable release.
 

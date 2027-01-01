@@ -1,7 +1,7 @@
 # Workbook-only restart trial for 6.02.017
 
 This is the historical, supervised procedure for 6.2.16.1 only.
-For the integrated update prompt see [Native Excel add-in pilot](NATIVE-EXCEL-PILOT.md).
+For the integrated update prompt see [Workbook updates](WORKBOOK-UPDATES.md).
 Setup 6.2.16.3 accepts the verified trial workbook in place. Do not run
 the separate trial executable against that installation.
 
@@ -32,7 +32,7 @@ change to the installed updater.
 
 ## Operator preparation
 
-1. From the approved, signed source use `python -m tools.prepare_native_017`
+1. From the archived 6.02.017 source use `python -m tools.prepare_native_017`
    with the exact signed 6.02.016 template and a new output named
    `NADABAS.xlam`. Run `--dry-run` first. Verify the Office signature and
    approve the final workbook identity before signing the release source.

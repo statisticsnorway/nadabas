@@ -1,7 +1,7 @@
 # Two-PC workbook update and recovery pilot
 
 For the separate pilot with direct Excel registration and an out-of-process
-updater, see [Native Excel add-in pilot](NATIVE-EXCEL-PILOT.md).
+updater, see [Workbook updates](WORKBOOK-UPDATES.md).
 
 ## Install and update
 

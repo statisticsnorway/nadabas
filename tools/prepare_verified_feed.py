@@ -3,10 +3,25 @@
 import argparse
 import json
 import re
+import shutil
 import subprocess
 from pathlib import Path
 
 from verify_release_source import verify
+
+
+def check_workbook_release(args, repository):
+    if not args.sign_tool or args.sign_tool.name.lower() != "signtool.exe":
+        raise ValueError("Supply --sign-tool with the trusted Windows SDK SignTool.")
+    args.sign_tool = args.sign_tool.resolve(strict=True)
+    module = repository / "vba/modules/InterfaceVersionUpdate.bas"
+    version = re.search(
+        r'^Private Const CURRENT_VERSION As String = "([0-9.]+)"$',
+        module.read_text(encoding="utf-8-sig"),
+        re.MULTILINE,
+    )
+    if not version or args.tag != "workbook-pilot-" + version[1]:
+        raise ValueError("The release tag must match the committed VBA version.")
 
 
 def main():
@@ -15,10 +30,15 @@ def main():
     parser.add_argument("--feed-key", type=Path, required=True)
     payload = parser.add_mutually_exclusive_group(required=True)
     payload.add_argument("--installer", type=Path)
-    payload.add_argument("--pilot-workbook", type=Path)
+    payload.add_argument("--workbook", type=Path)
+    payload.add_argument(
+        "--pilot-workbook", dest="workbook", type=Path, help=argparse.SUPPRESS
+    )
     parser.add_argument("--tag", required=True)
     parser.add_argument(
-        "--sign-tool", type=Path, help="Windows SDK SignTool for new workbook pilots"
+        "--sign-tool",
+        type=Path,
+        help="Windows SDK SignTool for signed workbook updates",
     )
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument(
@@ -37,21 +57,9 @@ def main():
             "Commit and review the release changes before preparing a feed."
         )
     evidence = verify(repository, "HEAD", args.allowed_signers)
-    catalog = args.pilot_workbook and args.tag.startswith("workbook-pilot-")
+    catalog = args.workbook and args.tag.startswith("workbook-pilot-")
     if catalog:
-        if not args.sign_tool or args.sign_tool.name.lower() != "signtool.exe":
-            raise ValueError(
-                "Supply --sign-tool with the trusted Windows SDK SignTool."
-            )
-        args.sign_tool = args.sign_tool.resolve(strict=True)
-        module = repository / "vba/modules/InterfaceVersionUpdate.bas"
-        version = re.search(
-            r'^Private Const CURRENT_VERSION As String = "([0-9.]+)"$',
-            module.read_text(encoding="utf-8-sig"),
-            re.MULTILINE,
-        )
-        if not version or args.tag != "workbook-pilot-" + version[1]:
-            raise ValueError("The release tag must match the committed VBA version.")
+        check_workbook_release(args, repository)
     output = args.output.resolve()
     if output.exists():
         raise ValueError("Choose a new output directory.")
@@ -66,13 +74,13 @@ def main():
             *(["-p:FrameworkPackageUpdater=true"] if args.excel_package else []),
             *(
                 ["-p:WorkbookTrial017=true"]
-                if args.pilot_workbook and args.tag == "compact-workbook-pilot-03"
+                if args.workbook and args.tag == "compact-workbook-pilot-03"
                 else []
             ),
             "--",
-            "prepare-workbook" if args.pilot_workbook else "prepare-feed",
+            "prepare-workbook" if args.workbook else "prepare-feed",
             str(args.feed_key.resolve(strict=True)),
-            str((args.pilot_workbook or args.installer).resolve(strict=True)),
+            str((args.workbook or args.installer).resolve(strict=True)),
             args.tag,
             str(output),
         ],
@@ -81,7 +89,7 @@ def main():
     if catalog:
         subprocess.run(
             [
-                "powershell.exe",
+                shutil.which("pwsh.exe") or "powershell.exe",
                 "-NoProfile",
                 "-File",
                 str(repository / "tools/sign_workbook_catalog.ps1"),

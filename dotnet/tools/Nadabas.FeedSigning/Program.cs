@@ -113,13 +113,13 @@ if (args.Length == 5 && args[0] is "prepare-feed" or "prepare-workbook")
         {
             version = WorkbookRelease.RequireVersion(tag[prefix.Length..]);
             if (Version.Parse(version) <= Version.Parse("6.02.017"))
-                throw new IOException("Existing pilot tags and releases are immutable.");
+                throw new IOException("Existing tags and releases are immutable.");
             using var approval = typeof(WorkbookRelease).Assembly.GetManifestResourceStream(tag + ".sha256")
-                ?? throw new IOException("This source revision has no approved digest for the requested pilot.");
+                ?? throw new IOException("This source revision has no approved digest for the requested workbook.");
             using var reader = new StreamReader(approval);
             expected = reader.ReadToEnd().Trim();
         }
-        else if (tag != WorkbookRelease.Tag) throw new IOException("Unexpected pilot tag.");
+        else if (tag != WorkbookRelease.Tag) throw new IOException("Unexpected workbook tag.");
         if (lease.Length > WorkbookRelease.MaxBytes || Convert.ToHexString(SHA256.HashData(lease)) != expected)
             throw new IOException("Use the approved " + version + " workbook.");
         PublisherTrust.Verify(installer);
@@ -141,7 +141,7 @@ if (args.Length == 5 && args[0] is "prepare-feed" or "prepare-workbook")
             Directory.CreateDirectory(output);
             File.WriteAllBytes(Path.Combine(output, "NADABAS.xlam"), package);
             File.WriteAllBytes(Path.Combine(output, WorkbookRelease.Receipt), record);
-            Console.WriteLine("Prepared workbook and signed pilot release record.");
+            Console.WriteLine("Prepared workbook and signed release record.");
             return;
         }
         XNamespace sparkle = "http://www.andymatuschak.org/xml-namespaces/sparkle";

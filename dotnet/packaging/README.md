@@ -1,10 +1,9 @@
 # Installation and update procedures
 
-Invited testers should use the
-[compact workbook pilot guide](COMPACT-WORKBOOK-PILOT.md). It identifies the
-Setup to obtain from the coordinator and explains how to update and restore
-NADABAS in Excel. The [earlier Framework pilots](FRAMEWORK-PILOT.md) document
-previous packaging and update paths.
+See [Install and update NADABAS for Excel](INSTALL-NADABAS.md) for user
+instructions and [workbook release procedures](WORKBOOK-UPDATES.md)
+for maintainer checks. The [Framework archive](FRAMEWORK-PILOT.md) documents
+earlier packaging and update paths.
 
 ## Earlier Inno Setup and NetSparkle prototype
 

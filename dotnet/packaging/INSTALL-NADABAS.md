@@ -1,29 +1,40 @@
-# Install NADABAS for Excel in the earlier full-installer update trial
+# Install and update NADABAS for Excel
 
-These instructions apply to Setup **6.2.15.1**, which installs workbook
-version **6.02.015** directly. For the two-PC trial that starts on **6.02.014**,
-follow the [compact workbook pilot guide](COMPACT-WORKBOOK-PILOT.md).
+Use these instructions if your organization provides NADABAS Setup 6.2.16.3.
+If you already have this setup version, go straight to **Update NADABAS**.
+You do not need to run Setup again for a workbook update.
 
-1. Save your work and close all Excel windows.
-2. Run **NADABAS-6.2.15.1-Setup.exe** using the Windows account you use for Excel.
-3. Choose your NADABAS language and finish the installation.
-4. Open Excel normally. Select the **NADABAS** tab, then **About**. The version shown is **6.02.015**.
+## Install once
 
-NADABAS downloads signed updates in the background. When an update is ready,
-save your work, close any other Excel sessions and select **Restart Excel and
-update NADABAS**. Excel opens again when installation finishes. You can also
-use **Check for updates** to check immediately.
+1. Use desktop Excel for Windows (2016 or later, 32-bit or 64-bit) and
+   .NET Framework 4.8. Save your work and close all Excel windows.
+2. Run the signed NADABAS installer from your organization using your normal
+   Windows account. Follow the prompts. If your organization blocks the
+   installer or the add-in, contact IT. Keep Office security settings in place.
+3. Open Excel, choose **Blank workbook** and select **NADABAS > About** to
+   see the installed workbook version.
 
-The same installer works with 32-bit and 64-bit desktop Excel 2016 or later
-on Windows with .NET Framework 4.8. Installation works offline. If your office
-blocks installation or asks you to trust a publisher, contact local IT support.
+## Update NADABAS
 
-If you already use NADABAS from the standard Excel AddIns folder, follow the
-same steps. Setup can switch an existing active add-in and keep a backup.
+When automatic checks are enabled, NADABAS checks after interactive setup
+and when you sign in to Windows, at most once every six hours. Opening Excel
+does not start a check. To check now, choose **Check for updates** in the
+**Administration** group on the **NADABAS** tab or use
+**Start > NADABAS > Check for updates**.
 
-To find the installer version, search for **NADABAS for Excel** in Windows
-**Installed apps** or **Apps & features**. **Check for updates** in Excel shows
-the NADABAS workbook version. The person who provided Setup will supply any
-installer updates during this trial.
+- Choose **OK** to install the verified update. Save your work and close
+  all Excel windows normally. Wait for confirmation before reopening Excel.
+  Check **NADABAS > About** to confirm the new version.
+- Choose **Skip update** to skip only this version. You can still install
+  it later using **Check for updates**.
+- Close the prompt to decide later.
 
-Use a workbook copy for the pilot. When Excel asks for a password, enter the password belonging to that file. To protect a new file, choose and confirm your own password.
+If you cannot reach GitHub, keep working with the installed version and
+try again later. You do not need to download any files yourself.
+
+## Restore a previous version
+
+Save your work, close Excel and choose **Start > NADABAS > Restore NADABAS**.
+This restores a verified earlier version and pauses updates. Reopen Excel
+and check **NADABAS > About**. Tell your support contact which version you
+restored and what happened.

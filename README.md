@@ -26,10 +26,9 @@ reviewable source of truth.
 ### I want to use or learn NADABAS
 
 - **Stable NADABAS.** Get the [latest stable release](https://github.com/statisticsnorway/nadabas/releases/latest).
-- **Invited pilot testers.** Get the signed Windows installer from your
-  coordinator and follow the
-  [compact workbook pilot guide](dotnet/packaging/COMPACT-WORKBOOK-PILOT.md)
-  to install, update, and restore NADABAS.
+- **NADABAS for Excel on Windows.** If your organization provides the signed
+  installer, follow the [installation and update guide](dotnet/packaging/INSTALL-NADABAS.md)
+  to install, update, or restore the add-in.
 - Read the [NADABAS overview](https://sites.google.com/nadabas.net/nadabas/overview).
 - Follow the [tutorials and training resources](https://sites.google.com/nadabas.net/nadabas/nadabas-resources)
   for installation, database creation, classifications, key families, workbook
