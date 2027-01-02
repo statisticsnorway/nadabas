@@ -2,6 +2,7 @@ Attribute VB_Name = "ScanTableDefs"
 Option Private Module
 Option Explicit
 
+Private Const FIRST_ALIAS_CODE As Long = 65  ' ASCII A
 Dim WhereAnd As String
 Dim WhereandCorr As String
 
@@ -115,21 +116,21 @@ Dim DBLinksRange As Range
 
        ScanTableDef = True
        Set DBLinksRange = GetDBLinksRange(awb)
-       scanres.DataAreaName = Trim(DBLinksRange.Cells(DbLinkLineNo, 1).value)
-       scanres.TabDefName = Trim(DBLinksRange.Cells(DbLinkLineNo, 2).value)
-       scanres.DBDefName = Trim(DBLinksRange.Cells(DbLinkLineNo, 3).value)
+       scanres.DataAreaName = Trim$(DBLinksRange.Cells(DbLinkLineNo, 1).value)
+       scanres.TabDefName = Trim$(DBLinksRange.Cells(DbLinkLineNo, 2).value)
+       scanres.DBDefName = Trim$(DBLinksRange.Cells(DbLinkLineNo, 3).value)
        DBConstantNumber = DBLinksRange.Columns.count - 4
        scanres.RowIdCount = 0
        scanres.ColIdCount = 0
        For n = 1 To DBConstantNumber
-           s = Trim(DBLinksRange.Cells(DbLinkLineNo, n + 3).value) 'values for constants
-           If Mid(s, 1, 1) = "%" Then
-               Set gv = CurrentDB.GetDBGlobal(Trim(Mid(s, 2)))   ' this does exist, checked by test definition
+           s = Trim$(DBLinksRange.Cells(DbLinkLineNo, n + 3).value) 'values for constants
+           If Mid$(s, 1, 1) = "%" Then
+               Set gv = CurrentDB.GetDBGlobal(Trim$(Mid$(s, 2)))   ' this does exist, checked by test definition
                s = gv.value
            End If
            DBConstant(n) = s
        Next n
-       scanres.DefineType = Trim(UCase(DBLinksRange.Cells(DbLinkLineNo, DBConstantNumber + 4).value))
+       scanres.DefineType = Trim$(UCase$(DBLinksRange.Cells(DbLinkLineNo, DBConstantNumber + 4).value))
        Select Case scanres.DefineType
        Case "OFF"
            scanres.DefineGet = False
@@ -143,6 +144,9 @@ Dim DBLinksRange As Range
        Case "MIXED"
            scanres.DefineGet = True
            scanres.DefinePut = True
+       Case Else
+           scanres.DefineGet = False
+           scanres.DefinePut = False
        End Select
 
 
@@ -151,13 +155,13 @@ Dim DBLinksRange As Range
 '
         scanres.IgnoreFormulas = BatchRunData.BatchIgnoreFormulas
 
-        s = Trim(UCase(DBConstant(DBConstantNumber)))
+        s = Trim$(UCase$(DBConstant(DBConstantNumber)))
         If s = "IGNORE" Or s = "IG=FORMULA" Or s = "IG=BOTH" Then
            scanres.IgnoreFormulas = True            ' to avoid the messagebox first time
-           s = Trim(UCase(DBConstant(DBConstantNumber - 1)))
+           s = Trim$(UCase$(DBConstant(DBConstantNumber - 1)))
         End If
         If s = "IG=MISSING" Or s = "IG=BOTH" Then
-           s = Trim(UCase(DBConstant(DBConstantNumber - 1)))
+           s = Trim$(UCase$(DBConstant(DBConstantNumber - 1)))
         End If
  '
  ' NOCOLOR  is either column before PUTDB.. or before IG=)
@@ -234,23 +238,23 @@ Dim DBLinksRange As Range
 '
 '
        For i = 1 To scanres.DBDefRange.Rows.count
-           col1 = Trim(scanres.DBDefRange.Cells(i, 1).value)                  ' get the countent of fisrt columns
-           col2 = Trim((UCase(scanres.DBDefRange.Cells(i, 2).value)))         ' the the content of the second column
+           col1 = Trim$(scanres.DBDefRange.Cells(i, 1).value)                  ' get the countent of fisrt columns
+           col2 = Trim$((UCase$(scanres.DBDefRange.Cells(i, 2).value)))         ' the the content of the second column
            Col3 = ""
            Col4 = ""
            If ClassficationColumnExists Then
-              Col3 = Trim((scanres.DBDefRange.Cells(i, 3).value))
+              Col3 = Trim$((scanres.DBDefRange.Cells(i, 3).value))
            End If
            If CorrespondencesExists Then
-              Col4 = Trim((scanres.DBDefRange.Cells(i, 4).value))
-              If Mid(Col4, 1, 1) = "%" Then
-               Set gv = CurrentDB.GetDBGlobal(Trim(Mid(s, 2)))   ' this does exist, checked by test definition
+              Col4 = Trim$((scanres.DBDefRange.Cells(i, 4).value))
+              If Mid$(Col4, 1, 1) = "%" Then
+               Set gv = CurrentDB.GetDBGlobal(Trim$(Mid$(s, 2)))   ' this does exist, checked by test definition
                Col4 = gv.value
            End If
            End If
            constno = 1
-           If Mid(col2, 1, 8) = "CONSTANT" Then
-               s = Trim(Mid(col2, 9))
+           If Mid$(col2, 1, 8) = "CONSTANT" Then
+               s = Trim$(Mid$(col2, 9))
               If Len(s) = 1 And s >= "1" And s <= "9" Then
                 col2 = "CONSTANT"
                 constno = s
@@ -258,23 +262,23 @@ Dim DBLinksRange As Range
            scanres.NumKeys = scanres.NumKeys + 1
            End If
 
-          If Mid(col2, 1, 1) = "#" Then
-             col2ConstPart = Trim(Mid(col2, 2))
+          If Mid$(col2, 1, 1) = "#" Then
+             col2ConstPart = Trim$(Mid$(col2, 2))
              col2 = "#"
              scanres.NumKeys = scanres.NumKeys + 1
            End If
 
-           If Mid(col2, 1, 1) = "%" Then
-                Set gv = CurrentDB.GetDBGlobal(Trim(Mid(col2, 2)))
+           If Mid$(col2, 1, 1) = "%" Then
+                Set gv = CurrentDB.GetDBGlobal(Trim$(Mid$(col2, 2)))
                 col2ConstPart = gv.value
                 col2 = "#"      ' treat like a normal constant
                 scanres.NumKeys = scanres.NumKeys + 1
             End If
 
            col2num = 1
-           If Mid(col2, 1, 5) = "ROWID" Then
+           If Mid$(col2, 1, 5) = "ROWID" Then
                 col2num = 1
-                s = Mid(col2, 6)
+                s = Mid$(col2, 6)
                 If Len(s) = 1 And s >= "1" And s <= "9" Then
                     col2num = s
                     col2 = "ROWID"
@@ -283,9 +287,9 @@ Dim DBLinksRange As Range
            End If
 
 
-           If Mid(col2, 1, 6) = "LROWID" Then
+           If Mid$(col2, 1, 6) = "LROWID" Then
                 col2num = 1
-                s = Mid(col2, 7)
+                s = Mid$(col2, 7)
                 If Len(s) = 1 And s >= "1" And s <= "9" Then
                     col2num = s
                     col2 = "LROWID"
@@ -294,9 +298,9 @@ Dim DBLinksRange As Range
            End If
 
 
-           If Mid(col2, 1, 5) = "COLID" Then
+           If Mid$(col2, 1, 5) = "COLID" Then
               col2num = 1
-              s = Mid(col2, 6)
+              s = Mid$(col2, 6)
               If Len(s) = 1 And s >= "1" And s <= "9" Then
                 col2 = "COLID"
                 col2num = s
@@ -304,9 +308,9 @@ Dim DBLinksRange As Range
            scanres.NumKeys = scanres.NumKeys + 1
            End If
 
-            If Mid(col2, 1, 6) = "TCOLID" Then
+            If Mid$(col2, 1, 6) = "TCOLID" Then
               col2num = 1
-              s = Mid(col2, 7)
+              s = Mid$(col2, 7)
               If Len(s) = 1 And s >= "1" And s <= "9" Then
                 col2 = "TCOLID"
                 col2num = s
@@ -315,16 +319,16 @@ Dim DBLinksRange As Range
            End If
 
 
-           If Mid(col2, 1, 6) = "WHERE(" Then                     ' Normalize Where and
+           If Mid$(col2, 1, 6) = "WHERE(" Then                     ' Normalize Where and
               col2 = "WHERE"
-              WhereName = Trim(Mid(scanres.DBDefRange.Cells(i, 2).value, 8))
-              WhereName = Mid(WhereName, 1, Len(WhereName) - 2)
+              WhereName = Trim$(Mid$(scanres.DBDefRange.Cells(i, 2).value, 8))
+              WhereName = Mid$(WhereName, 1, Len(WhereName) - 2)
               scanres.NumKeys = scanres.NumKeys + 1
            End If
-           If Mid(col2, 1, 11) = "WHERELOCAL(" Then               ' WhereLocal
+           If Mid$(col2, 1, 11) = "WHERELOCAL(" Then               ' WhereLocal
               col2 = "WHERELOCAL"
-            WhereName = Trim(Mid(scanres.DBDefRange.Cells(i, 2).value, 13))
-            WhereName = Mid(WhereName, 1, Len(WhereName) - 2)
+            WhereName = Trim$(Mid$(scanres.DBDefRange.Cells(i, 2).value, 13))
+            WhereName = Mid$(WhereName, 1, Len(WhereName) - 2)
             scanres.NumKeys = scanres.NumKeys + 1
            End If
 
@@ -334,7 +338,7 @@ Dim DBLinksRange As Range
               Comma = ","                                                       ' Put a comma before next column name if any
            End If
 
-           Select Case Trim(col2)
+           Select Case Trim$(col2)
            Case "TABLE"
                scanres.TableName = col1
 
@@ -347,19 +351,19 @@ Dim DBLinksRange As Range
                   scanres.UseLeftRowID = True
                End If
                rci.DBFieldName = col1
-               If Mid(Col3, 1, 1) = "#" Then      ' a date format
+               If Mid$(Col3, 1, 1) = "#" Then      ' a date format
                   rci.PeriodFormat = Col3
                   rci.PeriodLimit = Col4
                Else
-                   rci.ClassificationName = Trim(Col3)
-                   rci.CorrClassName = Trim(Col4)
+                   rci.ClassificationName = Trim$(Col3)
+                   rci.CorrClassName = Trim$(Col4)
                End If
                scanres.AddRowIDSorted rci
                IColumns = IColumns & IComma & InB(col1)
                IComma = ","
 
-               If rci.CorrClassName <> "" Then
-                  rci.CorrAlias = Chr(Asc("A") + NoOfCorrespondences)
+               If Len(rci.CorrClassName) <> 0 Then
+                  rci.CorrAlias = Chr$(FIRST_ALIAS_CODE + NoOfCorrespondences)
                   CorColumns = CorColumns & CorComma & InB(rci.CorrAlias) & ".tocode as " & InB(col1)
                   NoOfCorrespondences = NoOfCorrespondences + 1
                   CorrRCIs.Add rci
@@ -382,12 +386,12 @@ Dim DBLinksRange As Range
                End If
                rci.RowColNumber = col2num
                rci.DBFieldName = col1
-               If Mid(Col3, 1, 1) = "#" Then      ' a date format
+               If Mid$(Col3, 1, 1) = "#" Then      ' a date format
                   rci.PeriodFormat = Col3
                   rci.PeriodLimit = Col4
                Else
-                   rci.ClassificationName = Trim(Col3)
-                   rci.CorrClassName = Trim(Col4)
+                   rci.ClassificationName = Trim$(Col3)
+                   rci.CorrClassName = Trim$(Col4)
                End If
 
 
@@ -397,8 +401,8 @@ Dim DBLinksRange As Range
                IColumns = IColumns & IComma & InB(col1)
                IComma = ","
 
-               If rci.CorrClassName <> "" Then
-                  rci.CorrAlias = Chr(Asc("A") + NoOfCorrespondences)
+               If Len(rci.CorrClassName) <> 0 Then
+                  rci.CorrAlias = Chr$(FIRST_ALIAS_CODE + NoOfCorrespondences)
                   CorColumns = CorColumns & CorComma & rci.CorrAlias & ".tocode as " & InB(col1)
                   NoOfCorrespondences = NoOfCorrespondences + 1
                   CorrRCIs.Add rci
@@ -455,13 +459,13 @@ Dim DBLinksRange As Range
               AddWhereCorr InB(col1) & " = " & InQ(WhereDat.value), scanres
               Set rci = New clsRowColId
               rci.DBFieldName = col1
-              rci.RowColValue = Trim(WhereDat.value)
-              If Mid(Col3, 1, 1) = "#" Then      ' a date format
+              rci.RowColValue = Trim$(WhereDat.value)
+              If Mid$(Col3, 1, 1) = "#" Then      ' a date format
                   rci.PeriodFormat = Col3
                   rci.PeriodLimit = Col4
                Else
-                   rci.ClassificationName = Trim(Col3)
-                   rci.CorrClassName = Trim(Col4)
+                   rci.ClassificationName = Trim$(Col3)
+                   rci.CorrClassName = Trim$(Col4)
                End If
               scanres.ConstFields.Add rci
 
@@ -485,13 +489,13 @@ Dim DBLinksRange As Range
 
               Set rci = New clsRowColId
               rci.DBFieldName = col1
-              rci.RowColValue = Trim(WhereDat.value)
-              If Mid(Col3, 1, 1) = "#" Then      ' a date format
+              rci.RowColValue = Trim$(WhereDat.value)
+              If Mid$(Col3, 1, 1) = "#" Then      ' a date format
                   rci.PeriodFormat = Col3
                   rci.PeriodLimit = Col4
                Else
-                   rci.ClassificationName = Trim(Col3)
-                   rci.CorrClassName = Trim(Col4)
+                   rci.ClassificationName = Trim$(Col3)
+                   rci.CorrClassName = Trim$(Col4)
                End If
               scanres.ConstFields.Add rci
 
@@ -516,13 +520,13 @@ Dim DBLinksRange As Range
 
               Set rci = New clsRowColId
               rci.DBFieldName = col1
-              rci.RowColValue = Trim(DBConstant(constno))
-              If Mid(Col3, 1, 1) = "#" Then      ' a date format
+              rci.RowColValue = Trim$(DBConstant(constno))
+              If Mid$(Col3, 1, 1) = "#" Then      ' a date format
                   rci.PeriodFormat = Col3
                   rci.PeriodLimit = Col4
                Else
-                   rci.ClassificationName = Trim(Col3)
-                   rci.CorrClassName = Trim(Col4)
+                   rci.ClassificationName = Trim$(Col3)
+                   rci.CorrClassName = Trim$(Col4)
                End If
 
               scanres.ConstFields.Add rci
@@ -546,12 +550,12 @@ Dim DBLinksRange As Range
               Set rci = New clsRowColId
               rci.DBFieldName = col1
               rci.RowColValue = col2ConstPart
-              If Mid(Col3, 1, 1) = "#" Then      ' a date format
+              If Mid$(Col3, 1, 1) = "#" Then      ' a date format
                   rci.PeriodFormat = Col3
                   rci.PeriodLimit = Col4
                Else
-                   rci.ClassificationName = Trim(Col3)
-                   rci.CorrClassName = Trim(Col4)
+                   rci.ClassificationName = Trim$(Col3)
+                   rci.CorrClassName = Trim$(Col4)
                End If
 
               scanres.ConstFields.Add rci
@@ -581,7 +585,7 @@ Dim DBLinksRange As Range
            Case Else
                MsgBox "Application Error 1, please report", vbOKOnly, "Nadabas"
                ScanTableDef = False
-               GoTo quit:
+               Exit Function
            End Select
        Next i
 
@@ -600,7 +604,7 @@ Dim DBLinksRange As Range
 '
        PeriodFound = False
        For Each rci In scanres.RowIDFields
-          If rci.PeriodLimit <> "" Then    ' this is a period limit
+          If Len(rci.PeriodLimit) <> 0 Then    ' this is a period limit
              rci.IsPeriod = True
              Set PeriodRCI = rci
              PeriodFound = True
@@ -608,7 +612,7 @@ Dim DBLinksRange As Range
        Next rci
 
        For Each rci In scanres.ColIdFields
-          If rci.PeriodLimit <> "" Then    ' this is a period limit
+          If Len(rci.PeriodLimit) <> 0 Then    ' this is a period limit
              rci.IsPeriod = True
              Set PeriodRCI = rci
              PeriodFound = True
@@ -616,7 +620,7 @@ Dim DBLinksRange As Range
        Next rci
 
        For Each rci In scanres.ConstFields
-          If rci.PeriodLimit <> "" Then    ' this is a period limit
+          If Len(rci.PeriodLimit) <> 0 Then    ' this is a period limit
              rci.IsPeriod = True
              Set PeriodRCI = rci
              PeriodFound = True
@@ -626,11 +630,11 @@ Dim DBLinksRange As Range
 
        If Not PeriodFound Then             ' test if standard period is there
            For Each rci In scanres.RowIDFields
-              If UCase(rci.DBFieldName) = UCase(Yeardata.YearName) Then    ' this is a period limit
+              If UCase$(rci.DBFieldName) = UCase$(Yeardata.YearName) Then    ' this is a period limit
                  rci.IsPeriod = True
                  Set PeriodRCI = rci
                  PeriodFound = True
-                 If rci.PeriodFormat = "" Then
+                 If Len(rci.PeriodFormat) = 0 Then
                     rci.PeriodFormat = Yeardata.PeriodDefaultFormat
                  End If
               End If
@@ -641,7 +645,7 @@ Dim DBLinksRange As Range
                  rci.IsPeriod = True
                  Set PeriodRCI = rci
                  PeriodFound = True
-                 If rci.PeriodFormat = "" Then
+                 If Len(rci.PeriodFormat) = 0 Then
                     rci.PeriodFormat = Yeardata.PeriodDefaultFormat
                  End If
               End If
@@ -652,7 +656,7 @@ Dim DBLinksRange As Range
                  rci.IsPeriod = True
                  Set PeriodRCI = rci
                  PeriodFound = True
-                 If rci.PeriodFormat = "" Then
+                 If Len(rci.PeriodFormat) = 0 Then
                     rci.PeriodFormat = Yeardata.PeriodDefaultFormat
                  End If
               End If
@@ -661,10 +665,10 @@ Dim DBLinksRange As Range
        End If
 
        If PeriodFound Then
-           If PeriodRCI.PeriodFormat = "" Then      ' no format (and limit)
+           If Len(PeriodRCI.PeriodFormat) = 0 Then      ' no format (and limit)
               SetStandardPeriod PeriodRCI
           Else
-              If PeriodRCI.PeriodLimit = "" Then       ' format but no limt
+              If Len(PeriodRCI.PeriodLimit) = 0 Then       ' format but no limt
                  PeriodRCI.PeriodLimit = Yeardata.YearStart & "-" & Yeardata.YearEnd
               End If
               SetPeriod PeriodRCI
@@ -694,7 +698,7 @@ Dim DBLinksRange As Range
        Next rci
 
 
-       If scanres.ValuesField = "" Then
+       If Len(scanres.ValuesField) = 0 Then
                scanres.ValuesField = "Value"
        End If
 
@@ -711,41 +715,43 @@ Dim DBLinksRange As Range
         Case 2:                ' divide
              Columns = Columns & Comma & InB(scanres.ValuesField) & "/" & MultDivFactor & " as X_" & scanres.ValuesField
              scanres.ValuesField = "X_" & scanres.ValuesField
+            Case Else
+                err.Raise vbObjectError + 6004, "ScanTableDef", "Unsupported scaling mode."
         End Select
        Else
           Columns = Columns & Comma & InB(scanres.ValuesField)
        End If
       '  not needed for for WhoColumns
 
-       If scanres.CommentField = "" Then
+       If Len(scanres.CommentField) = 0 Then
             scanres.CommentField = "Comment"
        End If
        Columns = Columns & Comma & InB(scanres.CommentField)
 
-       If scanres.FormulaField = "" Then
+       If Len(scanres.FormulaField) = 0 Then
             scanres.FormulaField = "Formula"
        End If
        Columns = Columns & Comma & InB(scanres.FormulaField)
 
-       If scanres.UsernameField = "" Then
+       If Len(scanres.UsernameField) = 0 Then
                scanres.UsernameField = "UserName"
        End If
        Columns = Columns & Comma & InB(scanres.UsernameField)
        WhoColumns = WhoColumns & Comma & InB(scanres.UsernameField)
 
-       If scanres.TimeStampField = "" Then
+       If Len(scanres.TimeStampField) = 0 Then
                scanres.TimeStampField = "Timestamp"
        End If
        Columns = Columns & Comma & InB(scanres.TimeStampField)
        WhoColumns = WhoColumns & Comma & InB(scanres.TimeStampField)
 
-       If scanres.OriginField = "" Then
+       If Len(scanres.OriginField) = 0 Then
                scanres.OriginField = "ExcelFile"
        End If
        Columns = Columns & Comma & InB(scanres.OriginField)
        WhoColumns = WhoColumns & Comma & InB(scanres.OriginField)
 
-       If scanres.DataAreaField = "" Then
+       If Len(scanres.DataAreaField) = 0 Then
                scanres.DataAreaField = "DataArea"
        End If
        Columns = Columns & Comma & InB(scanres.DataAreaField)
@@ -763,7 +769,9 @@ Dim DBLinksRange As Range
               SumMultDiv = "*" & MultDivFactor
        Case 2:
               SumMultDiv = "/" & MultDivFactor
-       End Select
+            Case Else
+                err.Raise vbObjectError + 6004, "ScanTableDef", "Unsupported scaling mode."
+        End Select
 
        qSqlSum = "Select " & GColSum & _
                        ", SUM(" & InB(BaseValueFields) & ")" & SumMultDiv & " as SUM_" & scanres.ValuesField & _
@@ -814,10 +822,10 @@ Dim DBLinksRange As Range
           ConStr qSQLWhoUse, InB(scanres.TableName) & " WHERE "
        End If
 
-       If scanres.WhereClause = "" Then
+       If Len(scanres.WhereClause) = 0 Then
           scanres.WhereClause = " 1 = 1 "
        End If
-       If scanres.WhereClauseCorr = "" Then
+       If Len(scanres.WhereClauseCorr) = 0 Then
           scanres.WhereClauseCorr = " 1 = 1 "
        End If
 
@@ -869,7 +877,6 @@ Dim DBLinksRange As Range
 
        scanres.qSqlOrder = qSqlOrder
        scanres.qSQLWhoUse = qSQLWhoUse
-quit:
 
 End Function
 
@@ -902,7 +909,7 @@ Dim komma As String
      Set Keys = New Collection
      For k = 1 To scanres.RowIdRange.Rows.count
          If RowHasGetOrPut(k, scanres) Then
-            cellkey = Trim(scanres.RowIdRange.Cells(k, rci.RowColNumber).value)
+            cellkey = Trim$(scanres.RowIdRange.Cells(k, rci.RowColNumber).value)
             If Not TestYear(rci.DBFieldName, CStr(cellkey)) Then
                On Error Resume Next     ' ignore dublicates'
                Keys.Add cellkey, CStr(cellkey)
@@ -920,7 +927,7 @@ Dim komma As String
 '
 
     whclause = InB(rci.DBFieldName) & " IN ("
-    If rci.CorrClassName <> "" Then
+    If Len(rci.CorrClassName) <> 0 Then
         whclausecorr = InB(rci.CorrAlias) & ".tocode IN ("
     Else
        whclausecorr = InB(scanres.TableName) & "." & InB(rci.DBFieldName) & " IN ("
@@ -953,7 +960,7 @@ Dim komma As String
      Set Keys = New Collection
      For k = 1 To scanres.ColIdRange.Columns.count
          If ColHasGetOrPut(k, scanres) Then
-            cellkey = Trim(scanres.ColIdRange.Cells(rci.RowColNumber, k).value)
+            cellkey = Trim$(scanres.ColIdRange.Cells(rci.RowColNumber, k).value)
             If Not TestYear(rci.DBFieldName, CStr(cellkey)) Then
                On Error Resume Next     ' ignore dublicates'
                Keys.Add cellkey, CStr(cellkey)
@@ -970,7 +977,7 @@ Dim komma As String
 ' now we have all keys for this ColID
 '
     whclause = InB(rci.DBFieldName) & " IN ("
-    If rci.CorrClassName <> "" Then
+    If Len(rci.CorrClassName) <> 0 Then
         whclausecorr = InB(rci.CorrAlias) & ".tocode IN ("
     Else
        whclausecorr = InB(scanres.TableName) & "." & InB(rci.DBFieldName) & " IN ("
@@ -1019,16 +1026,16 @@ Dim sheetref As String
   s = BaseRange.name.RefersTo     '
 ' get rid of sheetname
   For n = 1 To Len(s)
-     If Mid(s, n, 1) = "!" Then
-        s = Mid(s, n + 1)
+     If Mid$(s, n, 1) = "!" Then
+        s = Mid$(s, n + 1)
         Exit For
      End If
   Next n
 '         get rid of $
   cellref = ""
   For n = 1 To Len(s)
-     If Mid(s, n, 1) <> "$" Then
-        cellref = cellref & Mid(s, n, 1)
+     If Mid$(s, n, 1) <> "$" Then
+        cellref = cellref & Mid$(s, n, 1)
      End If
   Next n
 

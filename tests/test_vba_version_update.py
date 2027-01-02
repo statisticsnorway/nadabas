@@ -34,9 +34,9 @@ class VbaVersionUpdateTests(unittest.TestCase):
             REPOSITORY_ROOT / "vba" / "modules" / "DbCreateTables.bas"
         ).read_text(encoding="utf-8-sig")
 
-    def test_release_source_is_version_6_02_013_without_test_override(self):
+    def test_release_source_is_version_6_02_018_without_test_override(self):
         self.assertIn(
-            'Private Const CURRENT_VERSION As String = "6.02.013"',
+            'Private Const CURRENT_VERSION As String = "6.02.019"',
             self.update_source,
         )
         self.assertIn(
@@ -61,6 +61,68 @@ class VbaVersionUpdateTests(unittest.TestCase):
         self.assertIn(
             "InterfaceVersionUpdate.CancelScheduledVersionCheck", self.startup_source
         )
+
+    def test_managed_session_hands_off_checks_without_changing_saved_preferences(self):
+        bridge = self.update_source.split("' BEGIN MANAGED UPDATE BRIDGE")[1].split(
+            "' END MANAGED UPDATE BRIDGE"
+        )[0]
+        self.assertIn("managedUpdates = True", bridge)
+        self.assertIn("CancelScheduledVersionCheck", bridge)
+        self.assertIn('Application.Run "NADABAS.CheckUpdates"', bridge)
+        self.assertNotIn("SaveSetting", bridge)
+        for name in (
+            "ScheduleLatestVersionCheck",
+            "CheckLatestVersion",
+            "CheckLatestVersionManually",
+        ):
+            procedure = self.update_source.split("Public Sub " + name + "(")[1].split(
+                "End Sub"
+            )[0]
+            if name == "CheckLatestVersionManually":
+                self.assertIn("If managedUpdates Then", procedure)
+                self.assertIn("ShowManagedUpdateStatus", procedure)
+            else:
+                self.assertIn(
+                    "If managedUpdates Or NativeUpdate.IsInstalledAddIn Then", procedure
+                )
+
+    def test_direct_addin_hands_off_only_an_explicit_click(self):
+        manual = self.update_source.split("Public Sub CheckLatestVersionManually()")[
+            1
+        ].split("End Sub")[0]
+        handoff = manual.split("If NativeUpdate.IsInstalledAddIn Then")[1].split(
+            "End If"
+        )[0]
+        self.assertIn("NativeUpdate.CheckForUpdates", handoff)
+        self.assertIn("Exit Sub", handoff)
+        self.assertLess(manual.index(handoff), manual.index("SaveSetting"))
+        self.assertEqual(self.update_source.count("NativeUpdate.CheckForUpdates"), 1)
+        native = (REPOSITORY_ROOT / "vba/modules/NativeUpdate.bas").read_text(
+            encoding="utf-8-sig"
+        )
+        self.assertEqual(
+            native.splitlines()[:2], ["Option Explicit", "Option Private Module"]
+        )
+        self.assertIn('root & "\\AddIn\\NADABAS.xlam"', native)
+        self.assertIn('folder & "\\Nadabas.NativeUpdate.exe"', native)
+        self.assertIn("If ApprovedHelper(helper, handle) Then", native)
+        self.assertIn('StrPtr("check")', native)
+        self.assertNotIn("SaveSetting", native)
+        self.assertNotIn("WinHttp", native)
+        publisher = (
+            REPOSITORY_ROOT / "dotnet/src/Nadabas.PackageUpdate/PublisherTrust.cs"
+        ).read_text()
+        pin = publisher.split('string Thumbprint = "')[1].split('"')[0]
+        self.assertIn(f'PUBLISHER As String = "{pin}"', native)
+
+    def test_legacy_tag_accepts_dotted_prefix_before_bare_v(self):
+        normalize = self.update_source.split("Private Function NormalizeVersion")[1]
+        dotted = normalize.index('If LCase$(Left$(versionText, 2)) = "v." Then')
+        bare = normalize.index('ElseIf LCase$(Left$(versionText, 1)) = "v" Then')
+        self.assertIn("Mid$(versionText, 3)", normalize[dotted:bare])
+        self.assertIn("Mid$(versionText, 2)", normalize[bare:])
+        self.assertIn('InStr(1, versionText, "..", vbBinaryCompare)', normalize)
+        self.assertNotIn("Check the network connection", self.update_source)
 
     def test_database_setting_is_applied_after_loading(self):
         settings_position = self.open_database_source.index(
@@ -132,7 +194,7 @@ class VbaVersionUpdateTests(unittest.TestCase):
             "Public Function AboutBuildDate() As String", 1
         )[1].split("End Function", 1)[0]
         self.assertIn(
-            'Private Const RELEASE_DATE_ISO As String = "2026-12-03"',
+            'Private Const RELEASE_DATE_ISO As String = "2027-01-01"',
             self.update_source,
         )
         self.assertEqual(about_date.strip(), "AboutBuildDate = RELEASE_DATE_ISO")
@@ -188,6 +250,13 @@ class VbaVersionUpdateTests(unittest.TestCase):
             {(row["sheet"], row["key"], row["control"]) for row in rows},
             {
                 ("Ribbon", "btnCheckNadabasVersion", ""),
+                ("Ribbon", "tglShowExchangeTools", ""),
+                ("Ribbon", "tipExchangeTools", ""),
+                ("Ribbon", "helpExchangeTools", ""),
+                ("Messages", "ExchangePreferenceError", ""),
+                ("Messages", "ManagedUpdateUnavailable", ""),
+                ("Messages", "NativeUpdateUnavailable", ""),
+                ("Messages", "DimensionLengthInvalid", ""),
                 ("Ribbon", "tglVersionCheck", ""),
                 ("Ribbon", "tglShowExchangeTools", ""),
                 ("Ribbon", "tipExchangeTools", ""),
@@ -215,6 +284,30 @@ class VbaVersionUpdateTests(unittest.TestCase):
                 ("Messages", "ManagedUpdateUnavailable", ""),
                 ("Messages", "DimensionLengthInvalid", ""),
                 ("Messages", "ExchangePreferenceError", ""),
+                ("Messages", "FilePassFor", ""),
+                ("Messages", "FilePassSatellite", ""),
+                ("Messages", "FilePassCopies", ""),
+                ("Messages", "FilePassGroup", ""),
+                ("Messages", "FilePassRemove", ""),
+                ("Messages", "FilePassConvert", ""),
+                ("Messages", "FilePassLength", ""),
+                ("Messages", "FilePassMismatch", ""),
+                ("Messages", "FilePassStopped", ""),
+                ("Messages", "FilePassBatch", ""),
+                ("Ribbon", "btnConvertToxlsb", ""),
+                ("Messages", "ConvertIncomplete", ""),
+                ("Messages", "ConvertCloseFile", ""),
+                ("Messages", "MasterPasswordLabel", ""),
+                ("Messages", "MasterOpenKey", ""),
+                ("Messages", "MasterWriteKey", ""),
+                ("Messages", "MasterVerifyFailed", ""),
+                ("Messages", "MasterImportFailed", ""),
+                ("Messages", "MasterStatusFailed", ""),
+                ("Messages", "MasterBackupKept", ""),
+                ("Forms", "frmWorkbookPassword", "CAPTION"),
+                ("Forms", "frmWorkbookPassword", "lblNew"),
+                ("Forms", "frmWorkbookPassword", "lblConfirm"),
+                ("Forms", "frmWorkbookPassword", "cmdCancel"),
             },
         )
         for row in rows:

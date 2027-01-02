@@ -42,10 +42,10 @@ Public Sub LoadLanguage()
     Set FilledRange = ASheet.UsedRange
 
     For m = 1 To FilledRange.Rows.count
-        key = Trim(FilledRange.Cells(m, 1)) & "_" & Trim(FilledRange.Cells(m, 2))
-        s = Trim(FilledRange.Cells(m, lancode))
-        If s = "" Then                              ' Fallback to English if translation is missing
-            s = Trim(FilledRange.Cells(m, 3))
+        key = Trim$(FilledRange.Cells(m, 1)) & "_" & Trim$(FilledRange.Cells(m, 2))
+        s = Trim$(FilledRange.Cells(m, lancode))
+        If Len(s) = 0 Then                              ' Fallback to English if translation is missing
+            s = Trim$(FilledRange.Cells(m, 3))
         End If
         AllLabels.Add s, key
     Next m
@@ -56,11 +56,11 @@ Public Sub LoadLanguage()
     Set FilledRange = ASheet.UsedRange
 
     For m = 1 To FilledRange.Rows.count
-        key = Trim(FilledRange.Cells(m, 1))
-        If key <> "" Then
-            s = Trim(FilledRange.Cells(m, lancode))
-            If s = "" Then                          ' Fallback to English if translation is missing
-                s = Trim(FilledRange.Cells(m, 3))
+        key = Trim$(FilledRange.Cells(m, 1))
+        If Len(key) <> 0 Then
+            s = Trim$(FilledRange.Cells(m, lancode))
+            If Len(s) = 0 Then                          ' Fallback to English if translation is missing
+                s = Trim$(FilledRange.Cells(m, 3))
             End If
             AllErrMsg.Add s, key
         End If
@@ -72,11 +72,11 @@ Public Sub LoadLanguage()
     Set FilledRange = ASheet.UsedRange
 
     For m = 1 To FilledRange.Rows.count
-        key = Trim(FilledRange.Cells(m, 1))
-        If key <> "" Then
-            s = Trim(FilledRange.Cells(m, lancode))
-            If s = "" Then                          ' Fallback to English if translation is missing
-                s = Trim(FilledRange.Cells(m, 3))
+        key = Trim$(FilledRange.Cells(m, 1))
+        If Len(key) <> 0 Then
+            s = Trim$(FilledRange.Cells(m, lancode))
+            If Len(s) = 0 Then                          ' Fallback to English if translation is missing
+                s = Trim$(FilledRange.Cells(m, 3))
             End If
             AllMessages.Add s, key
         End If
@@ -88,11 +88,11 @@ Public Sub LoadLanguage()
     Set FilledRange = ASheet.UsedRange
 
     For m = 1 To FilledRange.Rows.count
-        key = Trim(FilledRange.Cells(m, 1))
-        If key <> "" Then
-            s = Trim(FilledRange.Cells(m, lancode))
-            If s = "" Then                          ' Fallback to English if translation is missing
-                s = Trim(FilledRange.Cells(m, 3))
+        key = Trim$(FilledRange.Cells(m, 1))
+        If Len(key) <> 0 Then
+            s = Trim$(FilledRange.Cells(m, lancode))
+            If Len(s) = 0 Then                          ' Fallback to English if translation is missing
+                s = Trim$(FilledRange.Cells(m, 3))
             End If
             RibbonTexts.Add s, key
         End If
@@ -119,7 +119,7 @@ Public Sub Translateform(frm As Object)
         key = FName & "_" & ctl.name
         s = ""
         s = AllLabels(key)
-        If s <> "" Then
+        If Len(s) <> 0 Then
            ctl.Caption = s          ' Translate control caption
         End If
     Next ctl

@@ -127,7 +127,7 @@ Dim ci As clsClassItem
  ' test formally correct and no dublicates
  '
 
-    If TestClassFilled = False Then Exit Sub
+    If Not TestClassFilled Then Exit Sub
 
 
 '
@@ -155,7 +155,7 @@ Dim ci As clsClassItem
          ItemsDeleted = True
       End If
 
-      If ItemsAdded = False Then
+      If Not ItemsAdded Then
          For Each ci In NewClass.Items
              If Not Oldclass.CodeExists(ci.code) Then
                 ItemsAdded = True
@@ -163,7 +163,7 @@ Dim ci As clsClassItem
          Next ci
       End If
 
-       If ItemsDeleted = False Then
+       If Not ItemsDeleted Then
          For Each ci In Oldclass.Items
              If Not NewClass.CodeExists(ci.code) Then
                 ItemsDeleted = True
@@ -253,13 +253,13 @@ Dim Code2 As String
     If FilledRange Is Nothing Then Exit Function
     FilledRange.Interior.color = vbYellow
     For m = 1 To FilledRange.Rows.count
-        Code1 = Trim(FilledRange.Cells(m, 1))
-        If Code1 = "" Then
+        Code1 = Trim$(FilledRange.Cells(m, 1))
+        If Len(Code1) = 0 Then
            MsgBox "Error in " & sheetname & vbCrLf & "empty codes not allowed", vbCritical
            Exit Function
         End If
         For l = m + 1 To FilledRange.Rows.count
-            Code2 = Trim(FilledRange.Cells(l, 1))
+            Code2 = Trim$(FilledRange.Cells(l, 1))
             If Code1 = Code2 Then
                MsgBox "Error in " & sheetname & vbCrLf & "dublicate code: " & Code1, vbCritical
                Exit Function
@@ -279,11 +279,11 @@ Dim TextTruncated As Boolean
    TextTruncated = False
    For m = 1 To FilledRange.Rows.count
        Set Newitem = New clsClassItem
-       Newitem.code = Trim(FilledRange.Cells(m, 1))
+       Newitem.code = Trim$(FilledRange.Cells(m, 1))
 ' Title in database may not exceed 255, so if longer truncate to avoid error
-       s = Trim(FilledRange.Cells(m, 2))
+       s = Trim$(FilledRange.Cells(m, 2))
       If Len(s) > 255 Then
-          s = Left(s, 255)
+          s = Left$(s, 255)
          TextTruncated = True
       End If
        Newitem.Title = s

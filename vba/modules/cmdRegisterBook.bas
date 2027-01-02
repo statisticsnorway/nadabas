@@ -46,7 +46,7 @@ Dim WBinfo As clsWorkBookInfo
     WBinfo.RelPath = DropBasePath(WBinfo.path)
 
     Unload frmRegisterBook
-    frmRegisterBook.Initialize 0, WBinfo
+    frmRegisterBook.Initialize 0, WBinfo, awb
     frmRegisterBook.Show vbModal
     If frmRegisterBook.cancel Then Exit Function
     CurrentDB.GroupNamesIsLoaded = False       ' A new groupname may be added, so just in case
@@ -55,9 +55,5 @@ Dim WBinfo As clsWorkBookInfo
            SaveDescriptions awb
     End If
 
-    If Usersettings.PasswordOnWB Then
-       awb.Password = "Gonsalves"
-       awb.Save
-    End If
     RegisterBook = True
 End Function

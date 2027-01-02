@@ -39,7 +39,7 @@ Dim DBLinksRange As Range
    Set DBLinksRange = GetLinksRange(ActiveWorkbook)
 
    For k = 1 To DBLinksRange.Rows.count
-       DataArName = Trim(DBLinksRange.Cells(k, 1).value)
+       DataArName = Trim$(DBLinksRange.Cells(k, 1).value)
        Set DataArRange = ActiveWorkbook.Names(DataArName).RefersToRange
        For col = 1 To DataArRange.Columns.count
           For row = 1 To DataArRange.Rows.count

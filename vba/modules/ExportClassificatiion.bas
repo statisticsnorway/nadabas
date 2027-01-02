@@ -12,12 +12,12 @@ Dim first As Boolean
      first = True
      For Each CClass In CurrentDB.Classifications
        If first Then
-          createClassWorkbook CClass.classname, False
+          CreateClassWorkbook CClass.classname, False
           first = False
        Else
-          addSheetToClassworkbook CClass.classname
+          AddSheetToClassWorkbook CClass.classname
        End If
-       fillClassWorkbook CurrentDB.Classifications(CClass.classname), False
+       FillClassWorkbook CurrentDB.Classifications(CClass.classname), False
      Next CClass
 
  End Sub
@@ -31,7 +31,7 @@ Dim first As Boolean
 
 
 
-Public Sub createClassWorkbook(classname As String, toedit As Boolean)
+Public Sub CreateClassWorkbook(classname As String, toedit As Boolean)
 '
 '     open an Empty workbook where the class will be entered into
 '
@@ -101,7 +101,7 @@ Dim btn As Button
 
 End Sub
 
-Private Sub addSheetToClassworkbook(classname As String)
+Private Sub AddSheetToClassWorkbook(classname As String)
     ActiveWorkbook.Sheets.Add , ActiveSheet
     Set ClassSheet = ActiveSheet
     ClassSheet.name = classname
@@ -162,7 +162,7 @@ Dim ClassDesc As String
     End With
 End Sub
 
-Public Sub fillClassWorkbook(CClass As clsClassification, toedit As Boolean)
+Public Sub FillClassWorkbook(CClass As clsClassification, toedit As Boolean)
 Dim CItem As clsClassItem
 Dim n As Long
 Dim leng As Single

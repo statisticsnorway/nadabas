@@ -18,11 +18,7 @@ Dim VBC As VBComponent
 End Sub
 
 Public Sub ExportVisualBasicCode()
-    Const Module = 1
-    Const ClassModule = 2
-    Const Form = 3
-    Const Document = 100
-    Const Padding = 24
+    Const PADDING As Long = 24
 
 
 
@@ -40,11 +36,11 @@ Public Sub ExportVisualBasicCode()
 
     For Each VBComponent In ActiveWorkbook.VBProject.VBComponents
         Select Case VBComponent.Type
-            Case ClassModule, Document
+            Case vbext_ct_ClassModule, vbext_ct_Document
                 extension = ".cls"
-            Case Form
+            Case vbext_ct_MSForm
                 extension = ".frm"
-            Case Module
+            Case vbext_ct_StdModule
                 extension = ".bas"
             Case Else
                 extension = ".txt"
@@ -60,7 +56,7 @@ Public Sub ExportVisualBasicCode()
             MsgBox "Failed to export " & VBComponent.name & " to " & path, vbCritical
         Else
             count = count + 1
-            Debug.Print "Exported " & Left$(VBComponent.name & ":" & Space(Padding), Padding) & path
+            Debug.Print "Exported " & Left$(VBComponent.name & ":" & Space$(PADDING), PADDING) & path
         End If
 
 
@@ -71,7 +67,7 @@ Public Sub ExportVisualBasicCode()
 
 End Sub
 
-Public Sub saveactiveworkbook()
+Public Sub SaveActiveWorkbook()
 Dim awb As Workbook
     Set awb = GetAwb()
     StartBetterTimer
@@ -90,24 +86,16 @@ Public Sub ExtractText()
         Dim tag As Integer
         Dim WS As Worksheet
 
-    Const Module = 1
-    Const ClassModule = 2
-    Const Form = 3
-    Const Document = 100
-    Const Padding = 24
 
     Set WS = Worksheets("NewForms")
     For Each VBComponent In ActiveWorkbook.VBProject.VBComponents
-        Select Case VBComponent.Type
-            Case ClassModule, Document
-
-            Case Form
+        If VBComponent.Type = vbext_ct_MSForm Then
             cap = ""
             'On Error Resume Next
             VBComponent.Activate
 
             cap = VBComponent.Properties("Caption")
-            If cap <> "" Then
+            If Len(cap) <> 0 Then
                     count = count + 1
                     WS.Cells(count, 1) = VBComponent.name
                     WS.Cells(count, 2) = "CAPTION"
@@ -123,18 +111,14 @@ Public Sub ExtractText()
 
              '    v = TypeName(control)
                '  If v = "Label" Or v = "Commandbutton" Then
-                If cap <> "" And tag <> 99 Then
+                If Len(cap) <> 0 And tag <> 99 Then
                     count = count + 1
                     WS.Cells(count, 1) = VBComponent.name
                     WS.Cells(count, 2) = control.name
                     WS.Cells(count, 3) = control.Caption
                  End If
               Next control
-            Case Module
-
-            Case Else
-
-        End Select
+        End If
         Next VBComponent
         MsgBox (count)
 End Sub

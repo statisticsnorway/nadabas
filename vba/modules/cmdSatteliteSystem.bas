@@ -168,7 +168,7 @@ Private Sub DoExportWorkbook(WBtoOpen As clsWorkBookInfo)
 Dim awb As Workbook
 Dim WBD As clsWBData
 Dim tid As Date
-Dim SatFileName As String
+Dim SatFileName As String, chosen As String
 Dim SatPath As String
 Dim WBinfo As clsWorkBookInfo
 Dim namesheet As Worksheet
@@ -185,6 +185,7 @@ Dim sync As Boolean
     End If
     sync = dlgTransferExport.cbSyncronize.value
     Unload dlgTransferExport
+    If Not ChooseWorkbookPassword(GetMsg("FilePassSatellite"), chosen) Then Exit Sub
 
 
      If sync Then
@@ -237,7 +238,7 @@ Dim sync As Boolean
 
     SatFileName = SatPath & "\" & awb.name
     Application.DisplayAlerts = False    ' no reason to get overwrite message
-    awb.SaveAs filename:=SatFileName, Password:="Gonsalves"
+    awb.SaveAs filename:=SatFileName, Password:=chosen
     Application.DisplayAlerts = True
     Set CurrentDB = BaseDb
 
@@ -281,83 +282,87 @@ Public Sub ImportOneWorkboook()
 '
 ' locate the file
 '
-Dim Importfile As String
-Dim awb As Workbook
-Dim WBs As Collection
-Dim WBinfo As clsWorkBookInfo
-Dim DontCopy As Boolean
-Dim original As Boolean
-Dim namesheet As Worksheet
-Dim SaveasName As String
-
-    '
-    '  locate file to import and open It
-    '
-
-
-
-    Importfile = FileOpenDialog(GetMsg("M178"), "Excell files(*.xls;*.xlsb;*.xlsx;*.xlsm)", "*.xls;*.xlsb;*.xlsx;*.xlsm", "Select")
-
-    If Importfile = "" Then Exit Sub
-    FileConversionInProgress = True       ' to skip test at open
-    Set awb = WorkBooks.Open(filename:=Importfile, UpdateLinks:=False)
-
-   FileConversionInProgress = False
- '
- ' check that the workbook has been exported
- '
+    Dim importFile As String, masterInfo As clsWorkBookInfo
+    importFile = FileOpenDialog(GetMsg("M178"), "Excel files (*.xls;*.xlsb;*.xlsx;*.xlsm)", "*.xls;*.xlsb;*.xlsx;*.xlsm", "Select")
+    If Len(importFile) = 0 Then Exit Sub
+    Set CurrentDB = BaseDb
     CurrentDB.LoadWorkbookInfo
-    DontCopy = False
-    Set WBinfo = BaseDb.GetNamedWBInfo(GetAwbName)
-    If WBinfo Is Nothing Then
-        MsgBox GetMsg1("M179", awb.name) & vbCrLf & GetMsg("M180"), vbInformation '%1 has been removed from base system / Workbook will not be imported
+    Set masterInfo = BaseDb.GetNamedWBInfo(DropFileType(GetFilename(importFile)))
+    If masterInfo Is Nothing Then
+        MsgBox GetMsg1("M179", GetFilename(importFile)) & vbCrLf & GetMsg("M180"), vbInformation
+        Exit Sub
+    End If
+    If masterInfo.Status <> "Exported" Then
+        MsgBox GetMsg1("M181", masterInfo.WorkbookName) & vbCrLf & GetMsg("M180"), vbInformation
+        Exit Sub
+    End If
+    If ImportReturnedFile(importFile, masterInfo, Nothing, False) Then MsgBox GetMsg("M183"), vbInformation
+End Sub
 
-
-        DontCopy = True
+Private Function ImportReturnedFile(ByVal source As String, ByVal masterInfo As clsWorkBookInfo, _
+    ByVal satelliteInfo As clsWorkBookInfo, ByVal sync As Boolean) As Boolean
+    Dim master As New clsImportMaster
+    Dim wb As Workbook, marker As Worksheet, sheetName As String
+    Dim wasConverting As Boolean, wasSilent As Boolean, failure As String, committed As Boolean
+    wasConverting = FileConversionInProgress
+    wasSilent = BatchRunData.ConsolidationSilent
+    On Error GoTo Failed
+    Set CurrentDB = BaseDb
+    If Not master.Prepare(masterInfo, source) Then Exit Function
+    If satelliteInfo Is Nothing Then
+        sheetName = "NADABASExportInfo"
     Else
-        If WBinfo.Status <> "Exported" Then
-            MsgBox GetMsg1("M181", WBinfo.WorkbookName) & vbCrLf & GetMsg("M180"), vbInformation '%1 has been freed in base system /Workbook will not be imported
-            DontCopy = True
-        End If
+        sheetName = "NADABASTransferInfo"
+        Set CurrentDB = SatelliteDB
     End If
-    If DontCopy Then
-       awb.Close
-       Exit Sub
+    FileConversionInProgress = True
+    Set wb = OpenExchangeWorkbook(source)
+    FileConversionInProgress = wasConverting
+    Set CurrentDB = BaseDb
+    If wb Is Nothing Then GoTo Finished
+    On Error Resume Next
+    Set marker = wb.Worksheets(sheetName)
+    On Error GoTo Failed
+    If marker Is Nothing Then GoTo InvalidMarker
+    If StrComp(CStr(marker.Cells(1, 2).Value), masterInfo.WorkbookName, vbTextCompare) <> 0 Then GoTo InvalidMarker
+    If sync Then
+        If Not DoSyncronize(wb, True) Then GoTo Finished
     End If
-
-' check that workbook is original exported
-    original = True
-    Set namesheet = Nothing
-    Set namesheet = awb.Worksheets("NADABASExportInfo")
-    If namesheet Is Nothing Then
-        original = False
-    Else
-        If namesheet.Cells(1, 2).value <> WBinfo.WorkbookName Then
-            original = False
-        End If
+    If Not master.SaveReturned(wb, sheetName) Then GoTo Finished
+    committed = True
+    If sync Then
+        BatchLog.AddWBnameToBatchLog masterInfo.WorkbookName
+        BatchLog.AddLoadStatToBatchLog LoadStats.CellsGet, LoadStats.CellsTested, LoadStats.AllMissing, LoadStats.CellsCleared, LoadStats.CellsFormula, LoadStats.CellFormMiss
+        BatchLog.AddSaveStatToBatchLog SaveStats.CellsPut, SaveStats.CellsTested
     End If
-    If Not original Then
-        MsgBox GetMsg1("M182", WBinfo.WorkbookName) & vbCrLf & GetMsg("M180")  ' is not the original workwook / Workbook will not be imported
-    Else
-        namesheet.Visible = xlSheetHidden      ' to allow delete
-        Application.DisplayAlerts = False      ' no message please
-        namesheet.Delete
-        Application.DisplayAlerts = True
-        WBinfo.Status = ""
-        WBinfo.ReservedBy = ""
-        WBinfo.ReservedDate = ""
-        WBinfo.FreeOrReserveinDB      ' free en satteligte system
-        SaveasName = AppendBasePath(WBinfo.RelPath) & "/" & awb.name
-        Application.DisplayAlerts = False    ' no reason to get overwrite message
-        awb.SaveAs filename:=SaveasName
-        Application.DisplayAlerts = True
-        awb.Close
-
-        MsgBox GetMsg("M183"), vbInformation   'Workbook has been imported
+    ReleaseImportedWorkbook masterInfo
+    If Not satelliteInfo Is Nothing Then
+        Set CurrentDB = SatelliteDB
+        ReleaseImportedWorkbook satelliteInfo
     End If
+    ImportReturnedFile = True
+Finished:
+    FileConversionInProgress = wasConverting
+    BatchRunData.ConsolidationSilent = wasSilent
+    Set CurrentDB = BaseDb
+    If Not wb Is Nothing Then wb.Close SaveChanges:=False
+    If Len(failure) > 0 Then MsgBox failure, vbExclamation, "NADABAS"
+    Exit Function
+InvalidMarker:
+    failure = GetMsg1("M182", masterInfo.WorkbookName) & vbCrLf & GetMsg("M180")
+    GoTo Finished
+Failed:
+    failure = Err.Description
+    If committed Then failure = GetMsg("MasterStatusFailed") & vbCrLf & failure
+    Resume Finished
+End Function
 
-
-    End Sub
+Private Sub ReleaseImportedWorkbook(ByVal info As clsWorkBookInfo)
+    info.Status = ""
+    info.ReservedBy = ""
+    info.ReservedDate = ""
+    info.FreeOrReserveinDB
+End Sub
 
 Public Sub ImportWorkbookFromSatellite()
 
@@ -433,54 +438,19 @@ Dim sync As Boolean
     Application.ScreenUpdating = True
 
     For Each WBinfo In WBs
-        If WBinfo.DontCopy = False Then
-             Set CurrentDB = SatelliteDB
-             WBName = GetFullWorkbookName(WBinfo.path & "\" & WBinfo.WorkbookName)
-             Set awb = WorkBooks.Open(filename:=WBName, Password:="Gonsalves", UpdateLinks:=False)
-              If Usersettings.PasswordOnWB Then
-                 awb.Password = "Gonsalves"
-             Else
-                 awb.Password = ""
-             End If
-' check that workbook is original exported
-            original = True
-            Set namesheet = Nothing
-            Set namesheet = awb.Worksheets("NADABASTransferInfo")
-            If namesheet Is Nothing Then
-               original = False
-            Else
-                If namesheet.Cells(1, 2).value <> WBinfo.WorkbookName Then
-                    original = False
-                End If
+        If Not WBinfo.DontCopy Then
+            Set CurrentDB = BaseDb
+            Set BaseWBInfo = BaseDb.GetNamedWBInfo(WBinfo.WorkbookName)
+            Set CurrentDB = SatelliteDB
+            WBName = GetFullWorkbookName(WBinfo.path & "\" & WBinfo.WorkbookName)
+            Set CurrentDB = BaseDb
+            If MultipleFiles Or Len(WBName) = 0 Then
+                MsgBox GetMsg1("M118", WBinfo.WorkbookName), vbExclamation
+                Exit For
             End If
-            If Not original Then
-               MsgBox WBinfo.WorkbookName & " is not the original workwook" & vbCrLf & "Workbook will not be transferred", vbInformation
-            Else
-                namesheet.Visible = xlSheetHidden      ' to allow delete
-                Application.DisplayAlerts = False      ' no message please
-                namesheet.Delete
-                Application.DisplayAlerts = True
-                WBinfo.Status = ""
-                WBinfo.ReservedBy = ""
-                WBinfo.ReservedDate = ""
-                WBinfo.FreeOrReserveinDB      ' free en satteligte system
-                Set CurrentDB = BaseDb
-                WBinfo.FreeOrReserveinDB      ' and free and base db
-                If sync Then
-                   If DoSyncronize(awb, True) Then
-                      BatchLog.AddWBnameToBatchLog awb.name
-                      BatchLog.AddLoadStatToBatchLog LoadStats.CellsGet, LoadStats.CellsTested, LoadStats.AllMissing, LoadStats.CellsCleared, LoadStats.CellsFormula, LoadStats.CellFormMiss
-                      BatchLog.AddSaveStatToBatchLog SaveStats.CellsPut, SaveStats.CellsTested
-                   End If
-                End If
-                SaveasName = AppendBasePath(WBinfo.RelPath) & "/" & awb.name
-                Application.DisplayAlerts = False    ' no reason to get overwrite message
-                awb.SaveAs filename:=SaveasName
-                Application.DisplayAlerts = True
-                awb.Close
-                ImportedFiles = ImportedFiles & WBinfo.WorkbookName & vbCrLf
-            End If
-       End If
+            If Not ImportReturnedFile(WBName, BaseWBInfo, WBinfo, sync) Then Exit For
+            ImportedFiles = ImportedFiles & WBinfo.WorkbookName & vbCrLf
+        End If
     Next WBinfo
 
 '    If sync Then                    ' lie to keep batchlog active
@@ -501,7 +471,7 @@ Dim TargetWBInfo As clsWorkBookInfo
 Dim awb As Workbook
 Dim WBD As clsWBData
 Dim WBName As String
-Dim SatFileName As String
+Dim SatFileName As String, chosen As String
 Dim SatPath As String
 Dim CopiedWorkbooks As String
 
@@ -528,6 +498,8 @@ Dim CopiedWorkbooks As String
     If frmSelectWorkbooksToCopy.Returncode = False Then Exit Sub
     Set WBs = frmSelectWorkbooksToCopy.WBsToOpen
     Unload frmSelectWorkbooksToCopy
+    If WBs.count = 0 Then Exit Sub
+    If Not ChooseWorkbookPassword(GetMsg("FilePassCopies"), chosen) Then Exit Sub
 '
 '  copy workbooks to sattelite system
 '  if a workbook exists as transfreed in the sattelite system, then it is not copied
@@ -551,7 +523,8 @@ Dim CopiedWorkbooks As String
 '  now get the fileinfo from BASEDB
             Set CurrentDB = BaseDb
             WBName = GetFullWorkbookName(WBinfo.path & "\" & WBinfo.WorkbookName)
-            Set awb = WorkBooks.Open(filename:=WBName, Password:="Gonsalves", UpdateLinks:=False)
+            Set awb = OpenExchangeWorkbook(WBName)
+            If awb Is Nothing Then Exit For
 
             Set WBD = GetWbData(awb.fullname)   ' also mark in the WBD
             WBD.Registered = False               ' this is no longer registered in basedatabase
@@ -575,7 +548,7 @@ Dim CopiedWorkbooks As String
 
             SatFileName = SatPath & "\" & awb.name
             Application.DisplayAlerts = False    ' no reason to get overwrite message
-            awb.SaveAs filename:=SatFileName, Password:="Gonsalves"
+            awb.SaveAs filename:=SatFileName, Password:=chosen
             Application.DisplayAlerts = True
             awb.Close
             Set CurrentDB = BaseDb
@@ -591,6 +564,14 @@ Dim CopiedWorkbooks As String
     MsgBox "Workbooks has been copied " & CopiedWorkbooks, vbOKOnly
 
 End Sub
+
+Private Function OpenExchangeWorkbook(ByVal filename As String) As Workbook
+    On Error GoTo OpenFailed
+    Set OpenExchangeWorkbook = Workbooks.Open(filename:=filename, UpdateLinks:=False)
+    Exit Function
+OpenFailed:
+    MsgBox GetMsg1("M118", vbCrLf & filename & vbCrLf & Err.Description), vbExclamation, "NADABAS"
+End Function
 
 Private Function FileOpenDialog(sTitle As String, _
   sDesc As String, _

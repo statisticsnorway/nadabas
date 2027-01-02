@@ -1,0 +1,54 @@
+---
+title: Deploy NADABAS updates on Windows
+---
+
+## Choose the update method
+
+The [stable download](https://github.com/statisticsnorway/nadabas/releases/latest)
+is available to users of the legacy VBA installer. That add-in can notify users
+about a release. They install it manually.
+
+Organizations using **NADABAS for Excel** can provide a signed Windows Setup
+with a separate workbook updater. Setup 6.2.19.2 follows signed stable
+workbook releases by default. Testers can also enable signed previews.
+Both channels operate independently of the public Latest link. Existing managed installations
+receive new workbooks without running Setup again. Changes to the installer,
+updater or trust configuration require a reviewed installation package.
+
+## Requirements
+
+- Desktop Excel 2016 or later on Windows, with .NET Framework 4.8. Microsoft
+  provides the [runtime installer](https://dotnet.microsoft.com/en-us/download/dotnet-framework/net48).
+  Match database drivers to 32-bit or 64-bit Excel.
+- Permit HTTPS to `api.github.com`, `github.com` and
+  `release-assets.githubusercontent.com`. The public update check does not
+  need a GitHub account. Network failure leaves the installed workbook intact.
+- Retain the organization's Office macro and publisher policies. Setup and
+  the updater verify the approved publisher. Excel enforces local policy
+  whenever it opens the add-in.
+
+## Select the update policy
+
+Machine settings are read from `HKLM\Software\Policies\NADABAS\Updates`.
+Both Excel architectures use the 64-bit registry view on 64-bit Windows.
+
+| Value | Type | Effect |
+| --- | --- | --- |
+| `Enabled` | DWORD | Default `1`. Set `0` to disable checks and update activation. |
+| `Automatic` | DWORD | Default `1`. Set `0` to allow only manual checks. |
+| `PinnedVersion` | REG_SZ | Optional exact workbook version permitted for activation. The updater does not downgrade a newer installation. |
+| `AllowPreview` | DWORD | Set `0` to prohibit previews. The default permits opt-in through **Update channel**. |
+
+A user can also turn off background checks through the NADABAS preference
+or `Automatic=0` under `HKCU\Software\NADABAS\Updates`. The manual command
+bypasses the timer and background preferences. It still respects machine
+policy, the selected version and the pause after recovery. Users can lift the
+pause by choosing **Check for updates** and confirming the prompt.
+
+## Support and recovery
+
+Keep backups of workbooks and databases. To recover the add-in, follow the
+[installation and recovery guide](index.qmd#install-and-update-nadabas-for-excel).
+Restoring the add-in does not undo changes to data in a workbook or database.
+Report the affected version and message to local support without sending
+confidential data.

@@ -9,10 +9,8 @@ Public Function BrowseFolder(szDialogTitle As String) As String
     With fldr
         .Title = szDialogTitle
         .AllowMultiSelect = False
-        If .Show <> -1 Then GoTo NextCode
-        sItem = .SelectedItems(1)
+        If .Show = -1 Then sItem = .SelectedItems(1)
     End With
-NextCode:
     BrowseFolder = sItem
     Set fldr = Nothing
 End Function

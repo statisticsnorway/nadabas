@@ -13,7 +13,7 @@ Public Sub ShowWorkBookStatus()
     Unload frmWorkBookStatus
 End Sub
 
-Public Sub cmdListReservedWBs()
+Public Sub CmdListReservedWBs()
 
 ' *******************
 ' called from Ribbon

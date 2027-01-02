@@ -13,6 +13,7 @@ Public Sub LoadAndSaveData()
 '
 
     Dim awb As Workbook
+    Dim loading As Boolean
 
     On Error GoTo ErrorHandler
 
@@ -48,7 +49,9 @@ Public Sub LoadAndSaveData()
     Debug.Print "DBType: " & CurrentDB.DBType
     Debug.Print "Workbook: " & awb.name
 
+    loading = True
     GetDataToRangeForLoadAndSave awb
+    loading = False
 
     '
     ' Be explicit before save.
@@ -74,16 +77,20 @@ ErrorHandler:
     Debug.Print "ERROR in LoadAndSaveData"
     Debug.Print "Error: " & err.Number & " - " & err.Description
 
+    CloseFailedLoadAndSave loading
+End Sub
+
+Private Sub CloseFailedLoadAndSave(ByVal loading As Boolean)
     On Error Resume Next
     Set CurrentDB = BaseDb
-    CloseDB
+    If loading Then CloseDB
 
 End Sub
 Public Sub LoadAndSaveMessage(awb As Workbook)
 
     Load dlgStats
     LoadDlgStats         ' load data regarding get data
-    If Yeardata.YearSelect <> "" Then
+    If Len(Yeardata.YearSelect) <> 0 Then
         dlgStats.ListBox1.AddItem GetMsg("M155") & " " & Yeardata.YearStart & "-" & Yeardata.YearEnd & vbCrLf
     End If
     dlgStats.ListBox1.AddItem GetMsg1("M156", CStr(SaveStats.CellsTested))

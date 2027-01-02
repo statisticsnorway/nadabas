@@ -176,6 +176,9 @@ restartbatch:
             s = GetMsg("M007") & vbCrLf        ' Not able to proceed due to errors"
             If Openreturncode = 1 Then
                 s = s & GetMsg1("M008", EB.ElementName) & vbCrLf  'Workbook  %1 is readonly
+            ElseIf Openreturncode = 3 Then
+                Application.Visible = True
+                s = s & GetMsg1("FilePassBatch", EB.ElementName)
             Else
                 s = s & GetMsg1("M009", EB.ElementName) & vbCrLf  'Workbook  %1 not found
             End If

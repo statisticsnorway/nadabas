@@ -70,14 +70,14 @@ End Sub
 
 
 Private Sub cbcfLoadedCell_Change()
-     If cbcfLoadedCell.value = True Then
+     If cbcfLoadedCell.value Then
         cbcfLoadedCellBold.value = False
         cbcfLoadedCellNorm.value = False
      End If
 End Sub
 
 Private Sub cbcfLoadedCellBold_Change()
-     If cbcfLoadedCellBold.value = True Then
+     If cbcfLoadedCellBold.value Then
         cbcfLoadedCell.value = False
         cbcfLoadedCellNorm.value = False
      End If
@@ -85,7 +85,7 @@ End Sub
 
 
 Private Sub cbcfLoadedCellNorm_Change()
-     If cbcfLoadedCellNorm.value = True Then
+     If cbcfLoadedCellNorm.value Then
         cbcfLoadedCell.value = False
         cbcfLoadedCellBold.value = False
      End If
@@ -93,7 +93,7 @@ End Sub
 
 
 Private Sub cbcfSavedCell_Change()
-     If cbcfSavedCell.value = True Then
+     If cbcfSavedCell.value Then
         cbcfSavedCellNorm.value = False
         cbcfSavedCellBold.value = False
      End If
@@ -102,7 +102,7 @@ End Sub
 
 
 Private Sub cbcfSavedCellBold_Change()
-     If cbcfSavedCellBold.value = True Then
+     If cbcfSavedCellBold.value Then
         cbcfSavedCellNorm.value = False
         cbcfSavedCell.value = False
      End If
@@ -111,7 +111,7 @@ End Sub
 
 
 Private Sub cbcfSavedCellNorm_Change()
-     If cbcfSavedCellNorm.value = True Then
+     If cbcfSavedCellNorm.value Then
         cbcfSavedCell.value = False
         cbcfSavedCellBold.value = False
      End If
@@ -139,48 +139,48 @@ End Sub
 
 
 Private Sub txtccDBLinks_Change()
-  setColor frmUserSettings.Controls("txtccDBLinks")
+  SetColor frmUserSettings.Controls("txtccDBLinks")
 End Sub
 
 Private Sub txtccDefArea_Change()
-  setColor frmUserSettings.Controls("txtccDefArea")
+  SetColor frmUserSettings.Controls("txtccDefArea")
 End Sub
 
 Private Sub txtccDescriptions_Change()
-   setColor frmUserSettings.Controls("txtccDescriptions")
+   SetColor frmUserSettings.Controls("txtccDescriptions")
 End Sub
 
 Private Sub txtccLoadedCell_Change()
-   setColor frmUserSettings.Controls("txtccLoadedCell")
+   SetColor frmUserSettings.Controls("txtccLoadedCell")
 End Sub
 
 Private Sub txtccMissedUpdates_Change()
-   setColor frmUserSettings.Controls("txtccMissedUpdates")
+   SetColor frmUserSettings.Controls("txtccMissedUpdates")
 End Sub
 
 Private Sub txtccSavedCell_Change()
-  setColor frmUserSettings.Controls("txtccSavedCell")
+  SetColor frmUserSettings.Controls("txtccSavedCell")
 End Sub
 
 Private Sub txtccTableDef_Change()
-  setColor frmUserSettings.Controls("txtccTableDef")
+  SetColor frmUserSettings.Controls("txtccTableDef")
 End Sub
 
 Private Sub txtccWasLoaded_Change()
-  setColor frmUserSettings.Controls("txtccWasLoaded")
+  SetColor frmUserSettings.Controls("txtccWasLoaded")
 End Sub
 
 Private Sub txtfcLoadedCell_Change()
-  setTextColor frmUserSettings.Controls("txtfcLoadedCell")
+  SetTextColor frmUserSettings.Controls("txtfcLoadedCell")
 End Sub
 
 Private Sub txtfcSavedCell_Change()
-  setTextColor frmUserSettings.Controls("txtfcSavedCell")
+  SetTextColor frmUserSettings.Controls("txtfcSavedCell")
 End Sub
 
 
 
-Private Sub setColor(txt As Object)
+Private Sub SetColor(txt As Object)
 Dim n As Long
 
     n = 0
@@ -194,7 +194,7 @@ Dim n As Long
 End Sub
 
 
-Private Sub setTextColor(txt As Object)
+Private Sub SetTextColor(txt As Object)
 Dim n As Long
 
     n = 0
@@ -231,24 +231,24 @@ Dim x As Object
      Usersettings.fcSavedCell = txtfcSavedCell.Text
 
      Usersettings.cfLoadedCell = 0
-     If cbcfLoadedCell.value = True Then
+     If cbcfLoadedCell.value Then
         Usersettings.cfLoadedCell = 1
      End If
-      If cbcfLoadedCellBold.value = True Then
+      If cbcfLoadedCellBold.value Then
         Usersettings.cfLoadedCell = 2
      End If
-     If cbcfLoadedCellNorm.value = True Then
+     If cbcfLoadedCellNorm.value Then
         Usersettings.cfLoadedCell = 3
      End If
 
      Usersettings.cfSavedCell = 0
-     If cbcfSavedCell.value = True Then
+     If cbcfSavedCell.value Then
         Usersettings.cfSavedCell = 1
      End If
-     If cbcfSavedCellBold.value = True Then
+     If cbcfSavedCellBold.value Then
         Usersettings.cfSavedCell = 2
      End If
-     If cbcfSavedCellNorm.value = True Then
+     If cbcfSavedCellNorm.value Then
         Usersettings.cfSavedCell = 3
      End If
 
@@ -262,13 +262,13 @@ Dim x As Object
      Usersettings.DoNotSaveEmptyCells = cbDoNotSaveEmptycells.value
      Usersettings.NoTestAtOpen = cbNoOpenTest.value
      Usersettings.NoTestAtClose = cbNoCloseTest.value
-     If exOpt1 = True Then
+     If exOpt1 Then
              Usersettings.UpdateExternalLinks = 0
      End If
-     If exOpt2 = True Then
+     If exOpt2 Then
              Usersettings.UpdateExternalLinks = 3
      End If
-     If exOpt3 = True Then
+     If exOpt3 Then
              Usersettings.UpdateExternalLinks = Null
      End If
 

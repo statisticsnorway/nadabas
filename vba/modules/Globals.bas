@@ -38,7 +38,7 @@ Global DBGlobalsRange As Range       ' If DBGlobal are used (data filled from DB
 Global NADABASISNOTADDIN As Boolean    ' tells if NADABAS was opened as Addinn or as plain file (debug/developement)
 Global NADABASINADDINMODE As Boolean   ' the current state of NADABAS
 
-Public Function testLinksRange(awb As Workbook) As Boolean
+Public Function TestLinksRange(awb As Workbook) As Boolean
 Dim DBLinksRange As Range
 
     Set DBLinksRange = Nothing
@@ -48,7 +48,7 @@ Dim DBLinksRange As Range
      Else
         Set DBLinksRange = awb.Names("DBLinks").RefersToRange
     End If
-    testLinksRange = Not (DBLinksRange Is Nothing)
+    TestLinksRange = Not (DBLinksRange Is Nothing)
 
 End Function
 
@@ -64,13 +64,13 @@ Public Function GetLinksRange(awb As Workbook) As Range
 End Function
 
 
-Public Function testDBLinksRange(awb As Workbook) As Boolean
+Public Function TestDBLinksRange(awb As Workbook) As Boolean
 Dim DBLinksRange As Range
 
     Set DBLinksRange = Nothing
     On Error Resume Next
     Set DBLinksRange = awb.Names("DBLinks").RefersToRange
-    testDBLinksRange = Not (DBLinksRange Is Nothing)
+    TestDBLinksRange = Not (DBLinksRange Is Nothing)
 
 End Function
 
@@ -89,10 +89,10 @@ Dim ExchLinksRange As Range
     TestExchLinksRange = Not (ExchLinksRange Is Nothing)
 End Function
 
-Public Function getExchLinksRange(awb As Workbook) As Range
-    Set getExchLinksRange = Nothing
+Public Function GetExchLinksRange(awb As Workbook) As Range
+    Set GetExchLinksRange = Nothing
     On Error Resume Next
-    Set getExchLinksRange = awb.Names("ExchLinks").RefersToRange
+    Set GetExchLinksRange = awb.Names("ExchLinks").RefersToRange
 
 End Function
 
@@ -103,12 +103,12 @@ Public Function GetDescriptionName(awb As Workbook, ForExchange As Boolean) As N
         Set GetDescriptionName = awb.Names("ExchDescriptions")
         If Not GetDescriptionName Is Nothing Then Exit Function
         ' The old shared name is unambiguous in an Exchange-only workbook.
-        If testDBLinksRange(awb) Then Exit Function
+        If TestDBLinksRange(awb) Then Exit Function
     End If
     Set GetDescriptionName = awb.Names("Descriptions")
 End Function
 
-Public Function setDescriptionRange(awb As Workbook, Optional ForExchange As Boolean = False) As Boolean
+Public Function SetDescriptionRange(awb As Workbook, Optional ForExchange As Boolean = False) As Boolean
     Dim Definition As Name
 
     Set DescriptionRange = Nothing
@@ -116,12 +116,12 @@ Public Function setDescriptionRange(awb As Workbook, Optional ForExchange As Boo
     If Definition Is Nothing Then Exit Function
     On Error Resume Next
     Set DescriptionRange = Definition.RefersToRange
-    setDescriptionRange = Not (DescriptionRange Is Nothing)
+    SetDescriptionRange = Not (DescriptionRange Is Nothing)
 End Function
 
-Public Function setDBGlobalsRange(awb As Workbook) As Boolean
+Public Function SetDBGlobalsRange(awb As Workbook) As Boolean
     Set DBGlobalsRange = Nothing
     On Error Resume Next
     Set DBGlobalsRange = awb.Names("DBGlobals").RefersToRange
-    setDBGlobalsRange = Not (DBGlobalsRange Is Nothing)
+    SetDBGlobalsRange = Not (DBGlobalsRange Is Nothing)
 End Function

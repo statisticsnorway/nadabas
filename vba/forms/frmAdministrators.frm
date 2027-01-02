@@ -39,7 +39,7 @@ End Sub
 
 Private Sub cmdAdd_Click()
 Dim admin As clsAdministrator
-    If Trim(txtNewName.Text) = "" Then
+    If Len(Trim$(txtNewName.Text)) = 0 Then
        MsgBox GetMsg("M063"), vbCritical  'Please enter a name above
        Exit Sub
     End If

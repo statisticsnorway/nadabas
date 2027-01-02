@@ -71,7 +71,7 @@ Dim code As String
 Dim clen As Integer
 Dim codes As Collection
 
-     s = Trim(txtFieldLen.Text)
+     s = Trim$(txtFieldLen.Text)
      If Not IsInteger(s) Then
          MsgBox GetMsg("M056"), vbOKOnly 'New length must be a number
         Exit Sub
@@ -83,10 +83,9 @@ Dim codes As Collection
     End If
     If newlen < MaxLen Then
 
-      Select Case CurrentDB.DBType
-        Case Sqlexpress
+        If CurrentDB.DBType = Sqlexpress Then
           maxCodeLen = MaxLen
-        Case accdb
+        ElseIf CurrentDB.DBType = accdb Then
  '
  '  new length is less that maxlength, test that no actual value has a length greater newlen
  '
@@ -97,7 +96,7 @@ Dim codes As Collection
                  ssql = "Select Distinct " & InB(CurrentDimension) & " from " & InB(CStr(v))
                  If CreateCursor(ssql) Then
                     CursorMoveFirst
-                    Do While CursorEoF = False
+                    Do While Not CursorEoF
                        code = GetColumnbyNum(0)
                        clen = Len(code)
                        If clen > maxCodeLen Then
@@ -109,7 +108,7 @@ Dim codes As Collection
                   CloseCursor
              Next v
              CloseDB
-           End Select
+        End If
            If newlen < maxCodeLen Then
              MsgBox GetMsg("M058") & maxCodeLen, vbOKOnly  'New length must be grather than or equal
              Exit Sub

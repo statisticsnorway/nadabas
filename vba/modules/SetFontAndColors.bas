@@ -20,6 +20,7 @@ Public Sub SetFont(ar As Range, Font As Long, FontColor As Long)
 '     Will fail if the user has protected the sheet
       On Error Resume Next        ' but we just ignore any error.
 '
+      If FontColor <> 0 Then ar.Font.colorindex = FontColor
       Select Case Font
       Case 1
          ar.Font.Italic = True
@@ -28,9 +29,7 @@ Public Sub SetFont(ar As Range, Font As Long, FontColor As Long)
       Case 3
          ar.Font.Bold = False
          ar.Font.Italic = False
+      Case Else
+         Exit Sub
       End Select
-
-      If FontColor <> 0 Then
-       ar.Font.colorindex = FontColor
-     End If
 End Sub

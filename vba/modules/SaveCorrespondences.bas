@@ -11,9 +11,14 @@ Option Explicit
 
 
  Public Sub SaveCorrespondenceExch()
+     On Error GoTo ExchangeFailed
      Set CurrentDB = ExchDB
      DoSaveCorrespondence
      Set CurrentDB = BaseDb
+     Exit Sub
+ExchangeFailed:
+     Set CurrentDB = BaseDb
+     err.Raise err.Number, err.Source, err.Description
  End Sub
 
  Public Sub SaveCorrespondenceStd()
@@ -42,7 +47,6 @@ Dim Sourceclass As clsClassification
 Dim TargetClass As clsClassification
 Dim sWhereClause As String
 
-    On Error Resume Next
 
     CurrentDB.LoadClassifications
 
@@ -64,9 +68,9 @@ Dim sWhereClause As String
        Set TargetClass = CurrentDB.Classifications(NewCorr.TargetClass)
 
        For m = 1 To FilledRange.Rows.count
-           Code1 = Trim(FilledRange.Cells(m, 1))
-           Code2 = Trim(FilledRange.Cells(m, 2))
-           If Code1 = "" Then
+           Code1 = Trim$(FilledRange.Cells(m, 1))
+           Code2 = Trim$(FilledRange.Cells(m, 2))
+           If Len(Code1) = 0 Then
               MsgBox GetMsg2("M209", sheetname, m + 1) & vbCrLf & GetMsg("M210"), vbCritical
                     ' "Error in  %1  Line no %2                  empty source codes not allowed
               Exit Sub
@@ -76,34 +80,26 @@ Dim sWhereClause As String
 
         For m = 1 To FilledRange.Rows.count
 
-           Code1 = Trim(FilledRange.Cells(m, 1))
-           Code2 = Trim(FilledRange.Cells(m, 2))
-           If Code2 <> "" Then
+           Code1 = Trim$(FilledRange.Cells(m, 1))
+           Code2 = Trim$(FilledRange.Cells(m, 2))
+           If Len(Code2) <> 0 Then
              Set CItem = New clsCorrItem
              CItem.SourceCode = Code1
              CItem.TargetCode = Code2
              key = Code1 & "_" & Code2
 
-             On Error GoTo dublicate
-             NewCorr.Items.Add CItem, key
+             If Not AddUniqueCorrespondence(NewCorr.Items, CItem, key) Then
+                 MsgBox GetMsg2("M209", sheetname, m + 1) & vbCrLf & GetMsg1("M211", InQ(key)), vbCritical
+                 Exit Sub
+             End If
            End If
-           GoTo NotDublicate
-dublicate:
-           Code1 = err.Description
-           MsgBox GetMsg2("M209", sheetname, m + 1) & vbCrLf & GetMsg1("M211", InQ(key)), vbCritical
-           'Error in " & sheetname & "  Line no " & m + 1 & vbCrLf & "duplicate key set " & InQ(key), vbCritical
-           Exit Sub
-NotDublicate:
        Next m
-'
-' now ready to go
-'
-         On Error GoTo 0
 
         For m = 1 To FilledRange.Rows.count
-           Code1 = Trim(FilledRange.Cells(m, 1))
-           Code2 = Trim(FilledRange.Cells(m, 2))
-           If Code2 <> "" Then
+           Code1 = Trim$(FilledRange.Cells(m, 1))
+           Code2 = Trim$(FilledRange.Cells(m, 2))
+           If Len(Code2) <> 0 Then
+              key = Code1 & "_" & Code2
               If Not Sourceclass.CodeExists(Code1) Then
                  MsgBox GetMsg2("M209", sheetname, m + 1) & vbCrLf & GetMsg1("M212", InQ(key)), vbCritical
                  'Error in " & sheetname & "  Line no " & m + 1 & vbCrLf & "Code " & InQ(Code1) & " not in Sourceclass", vbCritical
@@ -124,3 +120,13 @@ NotDublicate:
 
 
 End Sub
+
+Private Function AddUniqueCorrespondence(ByVal items As Collection, ByVal item As clsCorrItem, _
+                                         ByVal key As String) As Boolean
+    On Error GoTo AddFailed
+    items.Add item, key
+    AddUniqueCorrespondence = True
+    Exit Function
+AddFailed:
+    If err.Number <> 457 Then err.Raise err.Number, err.Source, err.Description
+End Function

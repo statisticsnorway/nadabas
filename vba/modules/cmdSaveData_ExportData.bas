@@ -105,7 +105,6 @@ End Sub
 
 Public Sub DoSaveDataForLoadAndSave(awb As Workbook)
 
-    On Error GoTo ErrorHandler
 
     Set CurrentDB = BaseDb
 
@@ -113,7 +112,9 @@ Public Sub DoSaveDataForLoadAndSave(awb As Workbook)
     Debug.Print "Database: " & CurrentDB.DbDisplayName
     Debug.Print "DBType: " & CurrentDB.DBType
 
-    PutDataFromRange awb
+    If Not PutDataFromRange(awb) Then
+        err.Raise vbObjectError + 6010, "DoSaveDataForLoadAndSave", "Save cancelled. Check for partial changes."
+    End If
 
     If Usersettings.SaveAfterSave Then
         If Not awb.Saved Then
@@ -123,19 +124,6 @@ Public Sub DoSaveDataForLoadAndSave(awb As Workbook)
     End If
 
     Debug.Print "DoSaveDataForLoadAndSave completed"
-    Exit Sub
-
-ErrorHandler:
-
-    MsgBox "Error while saving data after load:" & vbCrLf & _
-           "Error " & err.Number & ": " & err.Description, _
-           vbCritical, "NADABAS"
-
-    Debug.Print "ERROR in DoSaveDataForLoadAndSave"
-    Debug.Print "Error: " & err.Number & " - " & err.Description
-
-    CloseDatabaseSafely True
-
 End Sub
 
 Public Sub DoSaveData_FromBatch(awb As Workbook)
@@ -147,7 +135,9 @@ Dim wbdata As clsWBData
 
          StartBetterTimer
 
-         PutDataFromRange awb
+         If Not PutDataFromRange(awb) Then
+             err.Raise vbObjectError + 6010, "DoSaveData_FromBatch", "Save cancelled. Check for partial changes."
+         End If
 
          AddSaveStatToBatchLog SaveStats.CellsPut, SaveStats.CellsTested
 
@@ -197,6 +187,7 @@ Dim DoCloseDB As Boolean
 '
 Dim awb As Workbook
 
+   On Error GoTo CheckFailed
    Set awb = GetAwb
 
    If TestDefinitions(awb, False) Then
@@ -214,14 +205,21 @@ Dim awb As Workbook
        If MsgBox(GetMsg1("M141A", CurrentDB.DbDisplayName) & vbCrLf & GetMsg("M141B"), _
                  vbYesNo, "Nadabas") = vbYes Then
                  ' Data not saved to database / Do you want to save now?
+         If Not DoCloseDB Then
+             OpenDb
+             DoCloseDB = True
+         End If
          TestOrPutDataFromRange awb, False
-         MarkNotDirty awb
-         WasSaved = True
+         If Not CancelSave Then
+             MarkNotDirty awb
+             WasSaved = True
+         End If
       Else
         MarkDirty awb
       End If
     End If
     If DoCloseDB Then
+       DoCloseDB = False
        CloseDB
     End If
     If WasSaved Then
@@ -229,6 +227,13 @@ Dim awb As Workbook
 
     End If
    End If
+    Exit Function
+CheckFailed:
+    If DoCloseDB Then
+        ReraiseSaveFailure err.Number, err.Source, err.Description
+    Else
+        err.Raise err.Number, err.Source, err.Description
+    End If
 End Function
 
 
@@ -240,7 +245,7 @@ End Function
 '   ********************************************************************************************
 
 
-Private Sub PutDataFromRange(awb As Workbook)
+Private Function PutDataFromRange(awb As Workbook) As Boolean
 '
 '  Put Data from all defined dataareas with PutDb to the database
 '
@@ -249,13 +254,27 @@ Dim WS As Worksheet
             WS.Calculate
          Next WS
 
-    OpenDb                                        ' If Ok, then open the database
-    TestOrPutDataFromRange awb, False                ' and put the data
-    If SaveStats.CellsPut > 0 Then
-        SaveLastPutTime awb
-    End If
-    CloseDB                                       ' Close the database
+    OpenDb
+    On Error GoTo SaveFailed
+    TestOrPutDataFromRange awb, False
+    If Not CancelSave And SaveStats.CellsPut > 0 Then SaveLastPutTime awb
+    On Error GoTo 0
+    CloseDB
+    PutDataFromRange = Not CancelSave
+    Exit Function
 
+SaveFailed:
+    ReraiseSaveFailure err.Number, err.Source, err.Description
+End Function
+
+Private Sub ReraiseSaveFailure(ByVal number As Long, ByVal source As String, ByVal description As String)
+    ' Never submit a failed or partly populated batch from CloseDB.
+    On Error Resume Next
+    DiscardFailedCursor
+    Unload SplashSaveInProgress
+    CloseDB
+    On Error GoTo 0
+    err.Raise number, source, description
 End Sub
 
 Private Function TestOrPutDataFromRange(awb As Workbook, TestOnly As Boolean) As Boolean
@@ -288,7 +307,10 @@ Dim DBLinksRange As Range
     For k = 1 To DBLinksRange.Rows.count
        DoEvents
        Set scanres = New clsScanTableDefResults
-       If Not ScanTableDef(awb, k, scanres) Then Exit Function
+       If Not ScanTableDef(awb, k, scanres) Then
+           CancelSave = True
+           Exit For
+       End If
        If scanres.DefinePut And Not DropYear Then
               If TestOrPutDataFromDataRange(awb, TestOnly, scanres) Then
                   TestOrPutDataFromRange = True
@@ -446,7 +468,8 @@ Dim IncludeCell As Boolean
              If isAdministrator Then
                 If ConflictAnswer = vbNo Then
                    CancelSave = True
-                   GoTo quit
+                   CloseCursor
+                   Exit Function
                 End If
                 If ConflictAnswer <> vbYes Then
                    Load dlgPutLog
@@ -475,7 +498,8 @@ Dim IncludeCell As Boolean
                    If dlgPutLog.LogYesNo = False Then
                       Unload dlgPutLog
                       CancelSave = True
-                      GoTo quit
+                      CloseCursor
+                      Exit Function
                    End If
 
                    Unload dlgPutLog
@@ -490,7 +514,8 @@ Dim IncludeCell As Boolean
                            'Contact your administrator
 
                    CancelSave = True
-                   GoTo quit
+                   CloseCursor
+                   Exit Function
               End If
           End If
        End If
@@ -602,7 +627,8 @@ Dim IncludeCell As Boolean
                                   If ValueChanged Then
                                      If TestOnly Then
                                         doTestOrPutDataFromRange = True
-                                        GoTo quit
+                                        CloseCursor
+                                        Exit Function
                                      End If
 
       ' Now the value is actually written, the value was changed
@@ -612,19 +638,19 @@ Dim IncludeCell As Boolean
                                     CursorEdit
                                     If Not ValueIsText Then
                                        If IsNumeric(CellValue) Then
-                                           PutColumn scanres.ValuesField, CellValue
+                                           PutColumnStrict scanres.ValuesField, CellValue
                                         Else
-                                           PutColumn scanres.ValuesField, Null
+                                           PutColumnStrict scanres.ValuesField, Null
                                         End If
                                     Else
-                                        PutColumn scanres.ValuesField, CStr(CellValue)
+                                        PutColumnStrict scanres.ValuesField, CStr(CellValue)
                                     End If
-                                    PutColumn scanres.CommentField, CellComment
-                                    PutColumn scanres.FormulaField, ""             ' not used anymore
-                                    PutColumn scanres.UsernameField, UserName
-                                    PutColumn scanres.OriginField, GetWorkBookName(awb)
-                                    PutColumn scanres.DataAreaField, scanres.DataAreaName
-                                    PutColumn scanres.TimeStampField, Now
+                                    PutColumnStrict scanres.CommentField, CellComment
+                                    PutColumnStrict scanres.FormulaField, ""             ' not used anymore
+                                    PutColumnStrict scanres.UsernameField, UserName
+                                    PutColumnStrict scanres.OriginField, GetWorkBookName(awb)
+                                    PutColumnStrict scanres.DataAreaField, scanres.DataAreaName
+                                    PutColumnStrict scanres.TimeStampField, Now
                                     CursorUpdate
                                     SaveStats.CellsPut = SaveStats.CellsPut + 1
                                   End If
@@ -635,7 +661,8 @@ Dim IncludeCell As Boolean
                              '
                                  If TestOnly Then
                                     doTestOrPutDataFromRange = True
-                                    GoTo quit
+                                    CloseCursor
+                                    Exit Function
                                  End If
 
                                  If Not (Usersettings.DoNotSaveEmptyCells And CellIsEmpty) Then
@@ -643,35 +670,35 @@ Dim IncludeCell As Boolean
                                    CursorAddNew
 
                                     For Each rci In scanres.RowIDFields
-                                      PutColumn rci.DBFieldName, rci.RowColValue
+                                      PutColumnStrict rci.DBFieldName, rci.RowColValue
                                     Next rci
 
                                     For Each rci In scanres.ColIdFields
-                                      PutColumn rci.DBFieldName, rci.RowColValue
+                                      PutColumnStrict rci.DBFieldName, rci.RowColValue
                                     Next rci
 
                                     For Each WhereDat In scanres.WhereCols
-                                       PutColumn WhereDat.colname, Trim(WhereDat.value)
+                                       PutColumnStrict WhereDat.colname, Trim$(WhereDat.value)
                                     Next WhereDat
 
                                    TraceChange 0, GetColumn(scanres.ValuesField), CellValue, scanres
 
                                    If Not ValueIsText Then
                                       If IsNumeric(CellValue) Then
-                                         PutColumn scanres.ValuesField, CellValue
+                                         PutColumnStrict scanres.ValuesField, CellValue
                                        Else
-                                         PutColumn scanres.ValuesField, Null
+                                         PutColumnStrict scanres.ValuesField, Null
                                      End If
                                    Else
-                                     PutColumn scanres.ValuesField, CStr(CellValue)
+                                     PutColumnStrict scanres.ValuesField, CStr(CellValue)
                                    End If
-                                   PutColumn scanres.CommentField, CellComment
-                                   PutColumn scanres.FormulaField, ""     ' not used any more
-                                   PutColumn scanres.UsernameField, UserName
-                                   PutColumn scanres.OriginField, GetWorkBookName(awb)
-                                   PutColumn scanres.DataAreaField, scanres.DataAreaName
-                                   PutColumn scanres.TimeStampField, Now
-                                   If Not TryCursorUpdate Then GoTo quit
+                                   PutColumnStrict scanres.CommentField, CellComment
+                                   PutColumnStrict scanres.FormulaField, ""     ' not used any more
+                                   PutColumnStrict scanres.UsernameField, UserName
+                                   PutColumnStrict scanres.OriginField, GetWorkBookName(awb)
+                                   PutColumnStrict scanres.DataAreaField, scanres.DataAreaName
+                                   PutColumnStrict scanres.TimeStampField, Now
+                                   CursorUpdate
                                    SaveStats.CellsPut = SaveStats.CellsPut + 1
                                  End If
                             End If
@@ -680,23 +707,11 @@ Dim IncludeCell As Boolean
                 Next j
             End If
          Next i
-quit:
-    CloseCursor
-
-End Function
-
-Private Function TryCursorUpdate() As Boolean
-
-    On Error GoTo ErrorHandler
-
-    CursorUpdate
-    TryCursorUpdate = True
-    Exit Function
-
-ErrorHandler:
-
-    Debug.Print err.Description
-
+    If TestOnly Then
+        CloseCursor
+    Else
+        FinishSaveCursor
+    End If
 End Function
 
 Private Sub FillLogOther(scanres As clsScanTableDefResults)
@@ -791,7 +806,7 @@ Public Sub DoSaveData(awb As Workbook)
     ' ExportData sets CurrentDB = ExchDB before calling this.
     ' Normal Save Data uses BaseDb.
     '
-    PutDataFromRange awb
+    If Not PutDataFromRange(awb) Then Exit Sub
 
     If Usersettings.SaveAfterSave Then
         If Not awb.Saved Then
@@ -817,15 +832,5 @@ ErrorHandler:
     Debug.Print "ERROR in DoSaveData"
     Debug.Print "Error: " & err.Number & " - " & err.Description
 
-    CloseDatabaseSafely
-
-End Sub
-
-Private Sub CloseDatabaseSafely(Optional RestoreBaseDatabase As Boolean = False)
-
-    On Error Resume Next
-
-    If RestoreBaseDatabase Then Set CurrentDB = BaseDb
-    CloseDB
 
 End Sub

@@ -19,7 +19,7 @@ Dim DBLinksRange As Range
    If TestDefinitions(awb, True) = True Then
        MsgBox GetMsg("M045"), vbOKOnly, "Nadabas"     '"No errors found"
        Set DBLinksRange = GetDBLinksRange(awb)
-       setHyperLinks DBLinksRange
+       SetHyperLinks DBLinksRange
   End If
 
 End Sub
@@ -40,8 +40,8 @@ Dim ExchLinksRange As Range
    Set CurrentDB = ExchDB
    If TestDefinitions(awb, True) = True Then
         MsgBox GetMsg("M045"), vbOKOnly, "Nadabas"     '"No errors found"
-       Set ExchLinksRange = getExchLinksRange(awb)
-       setHyperLinks ExchLinksRange
+       Set ExchLinksRange = GetExchLinksRange(awb)
+       SetHyperLinks ExchLinksRange
   End If
   Set CurrentDB = BaseDb
 End Sub
@@ -97,7 +97,7 @@ Dim DBLinksRange As Range
         SetIntColor rDBDefRange, Usersettings.ccTableDef
    Next k
 
-   If setDescriptionRange(ActiveWorkbook, CurrentDB.DbIsExch) Then
+   If SetDescriptionRange(ActiveWorkbook, CurrentDB.DbIsExch) Then
       SetIntColor DescriptionRange, Usersettings.ccDescriptions
    End If
 End Sub
@@ -240,7 +240,7 @@ Dim MaxOffset As Integer
        ErrorMessage = GetMsg("M047")
        Exit Function
     End If
-    If Trim(KeyFamilyName) = "" Then
+    If Len(Trim$(KeyFamilyName)) = 0 Then
        ErrorMessage = GetMsg("M047")
        Exit Function
     End If
@@ -429,7 +429,7 @@ Dim value As String
 '
    CurrentDB.LoadGlobals
 
-   If setDBGlobalsRange(ActiveWorkbook) = False Then
+   If SetDBGlobalsRange(ActiveWorkbook) = False Then
  '
  ' there is no global range, ask clsPermission to create
  '
@@ -437,7 +437,7 @@ Dim value As String
          Exit Sub
       End If
       AddDbGlobals
-      setDBGlobalsRange (ActiveWorkbook)
+      SetDBGlobalsRange (ActiveWorkbook)
    End If
    If DBGlobalsRange.Columns.count <> 2 Then
       MsgBox GetMsg("M106"), vbOKOnly  'DBGlobals must have 2 columns
@@ -547,7 +547,7 @@ Dim awb As Workbook
 Dim DBLinksRange As Range
 
       Set awb = ActiveWorkbook
-      If Not testDBLinksRange(awb) Then
+      If Not TestDBLinksRange(awb) Then
          MsgBox GetMsg("M107"), vbInformation  'Dblinks not defined
          Exit Sub
         End If
@@ -605,7 +605,7 @@ Dim ExchLinksRange As Range
       Selection.Font.Bold = True
       ActiveWorkbook.Names.Add name:="ExchLinks", RefersTo:="=ExchLinks!$A$5:$H$5"
 
-      Set ExchLinksRange = getExchLinksRange(awb)
+      Set ExchLinksRange = GetExchLinksRange(awb)
 
       SetIntColor ExchLinksRange, Usersettings.ccDBLinks
       Range("A5:A5").Select
@@ -632,7 +632,7 @@ Dim ExchLinksRange As Range
          MsgBox GetMsg("M108"), vbInformation  ' ExchLink not defined
          Exit Sub
       End If
-      Set ExchLinksRange = getExchLinksRange(awb)
+      Set ExchLinksRange = GetExchLinksRange(awb)
       ExchLinksRange.Worksheet.Activate
       RefTo = awb.Names("ExchLinks").RefersTo
       For i = Len(RefTo) To 1 Step -1
@@ -647,7 +647,7 @@ Dim ExchLinksRange As Range
       Selection.Insert Shift:=xlDown, CopyOrigin:=xlFormatFromLeftOrAbove
       RefTo = Mid(RefTo, 1, i) & lastrow
       awb.Names("ExchLinks").RefersTo = RefTo
-      adjustDescriptionrange awb, getExchLinksRange(awb), True
+      adjustDescriptionrange awb, GetExchLinksRange(awb), True
 End Sub
 
 Public Sub adjustDescriptionrange(awb As Workbook, LinksRange As Range, ForExchange As Boolean)

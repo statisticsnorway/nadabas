@@ -6,9 +6,9 @@ Option Private Module
 ' It does not change or invalidate the Ribbon and uses only late-bound
 ' Windows components, so no additional VBA reference is required.
 
-Private Const CURRENT_VERSION As String = "6.02.013"
+Private Const CURRENT_VERSION As String = "6.02.019"
 ' Update this date together with CURRENT_VERSION when preparing a release.
-Private Const RELEASE_DATE_ISO As String = "2026-12-03"
+Private Const RELEASE_DATE_ISO As String = "2027-01-01"
 Private Const RELEASE_API_URL As String = _
     "https://api.github.com/repos/statisticsnorway/nadabas/releases/latest"
 Private Const DOWNLOAD_URL As String = _
@@ -84,7 +84,7 @@ End Sub
 Public Sub ScheduleLatestVersionCheck(Optional ByVal force As Boolean = False)
     On Error GoTo ScheduleFailed
 
-    If managedUpdates Then
+    If managedUpdates Or NativeUpdate.IsInstalledAddIn Then
         CancelScheduledVersionCheck
         Exit Sub
     End If
@@ -131,7 +131,7 @@ Public Sub CheckLatestVersion(Optional ByVal force As Boolean = False)
 
     On Error GoTo CheckFailed
 
-    If managedUpdates Then Exit Sub
+    If managedUpdates Or NativeUpdate.IsInstalledAddIn Then Exit Sub
 
     If Not VersionChecksEnabled Then Exit Sub
 
@@ -167,6 +167,10 @@ Public Sub CheckLatestVersionManually()
 
     If managedUpdates Then
         ShowManagedUpdateStatus
+        Exit Sub
+    End If
+    If NativeUpdate.IsInstalledAddIn Then
+        NativeUpdate.CheckForUpdates
         Exit Sub
     End If
 
@@ -307,7 +311,10 @@ Private Function NormalizeVersion(ByVal versionText As String) As String
 
     versionText = Trim$(versionText)
     If Len(versionText) = 0 Then Exit Function
-    If LCase$(Left$(versionText, 1)) = "v" Then
+    ' Match FrameworkReleaseCheck.NormalizeTag, including the published V.6.02.013.
+    If LCase$(Left$(versionText, 2)) = "v." Then
+        versionText = Mid$(versionText, 3)
+    ElseIf LCase$(Left$(versionText, 1)) = "v" Then
         versionText = Mid$(versionText, 2)
     End If
     If Len(versionText) = 0 Then Exit Function
@@ -358,17 +365,17 @@ Private Sub ShowManualCheckFailed()
     Select Case GetLanguageSetting(3)
     Case 4
         messageText = "NADABAS n'a pas pu vérifier les mises à jour." & vbCrLf & _
-            "Vérifiez votre connexion réseau et réessayez plus tard."
+            "Impossible de lire la version publiée sur GitHub. Réessayez plus tard."
     Case 5
         messageText = "O NADABAS não conseguiu verificar se existem atualizações." & _
             vbCrLf & _
-            "Verifique a ligação de rede e tente novamente mais tarde."
+            "Não foi possível ler a versão publicada no GitHub. Tente novamente mais tarde."
     Case 6
         messageText = "NADABAS tidak dapat memeriksa pembaruan." & vbCrLf & _
-            "Periksa koneksi jaringan dan coba lagi nanti."
+            "Versi yang diterbitkan di GitHub tidak dapat dibaca. Coba lagi nanti."
     Case Else
         messageText = "NADABAS could not check for updates." & vbCrLf & _
-            "Check the network connection and try again later."
+            "Could not read the published version on GitHub. Try again later."
     End Select
 
     MsgBox messageText, vbExclamation, "NADABAS"

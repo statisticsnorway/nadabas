@@ -43,7 +43,7 @@ Dim dbx As clsDB
         Exit Sub
 
       Case accdb
-        If Not fsFileExists(CurrentDB.DBFullName) Then
+        If Not FsFileExists(CurrentDB.DBFullName) Then
             MsgBox GetMsg1("M123", CurrentDB.DBFullName), vbCritical   '%1 does not exist
             SetNadabasIsSleeping (True)
             Set Globals.CurrentDB = New clsDB
@@ -66,7 +66,7 @@ Dim dbx As clsDB
        CurrentDB.TestForClassDescriptions
        CurrentDB.TestForCorrespondences
        CurrentDB.TestForGlobals
-       testNadabasVersion
+       TestNadabasVersion
        Set Usersettings = New clsUserSettings
        Usersettings.LoadUserSettings
        InterfaceVersionUpdate.ApplyDatabaseVersionCheckSetting
@@ -177,7 +177,7 @@ Private Function SelectFromMulti() As Boolean
 
             Case accdb, mdb
 
-                If InterfaceFileScripting.fsFileExists(dbx.DBFullName) Then
+                If InterfaceFileScripting.FsFileExists(dbx.DBFullName) Then
                     dlgSelectDatabase.lbBases.AddItem dbx.DbDisplayName
                     Debug.Print "  Added Access database"
                 Else

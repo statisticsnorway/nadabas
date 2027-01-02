@@ -22,7 +22,7 @@ Private Sub cmdAddNewAcc_Click()
 Dim dbx As clsDB
     Set dbx = New clsDB
     Set CurrentDB = dbx
-    If GetAccDBName = False Then
+    If Not GetAccDBName Then
         Set CurrentDB = BaseDb
         Exit Sub    ' user cancelled
     End If
@@ -106,7 +106,7 @@ Private Sub cmdAddSatellite_Click()
 Dim dbx As clsDB
     Set dbx = New clsDB
     Set CurrentDB = dbx
-    If GetAccDBName = False Then
+    If Not GetAccDBName Then
         Set CurrentDB = BaseDb
         Exit Sub    ' user cancelled
     End If
@@ -285,7 +285,7 @@ Private Function DatabaseMatchesListName(dbx As clsDB, selectedName As String) A
     '
     ' Access databases are normally identified by DBFullName.
     '
-    If Trim$(dbx.DBFullName) <> "" Then
+    If Len(Trim$(dbx.DBFullName)) <> 0 Then
         If UCase$(Trim$(dbx.DBFullName)) = UCase$(selectedName) Then
             DatabaseMatchesListName = True
             Exit Function
@@ -295,7 +295,7 @@ Private Function DatabaseMatchesListName(dbx As clsDB, selectedName As String) A
     '
     ' SQL databases must be identified by display name/source/catalog.
     '
-    If Trim$(dbx.DbDisplayName) <> "" Then
+    If Len(Trim$(dbx.DbDisplayName)) <> 0 Then
         If UCase$(Trim$(dbx.DbDisplayName)) = UCase$(selectedName) Then
             DatabaseMatchesListName = True
             Exit Function

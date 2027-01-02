@@ -101,16 +101,16 @@ Dim MWB As New clsWorkBookInfo
         TargetFile = Targetfolder & "\" & MWB.WorkbookName
 
 ' find extension
-        If fsFileExists(SourceFile & ".xls") Then
+        If FsFileExists(SourceFile & ".xls") Then
            DoTheCopy SourceFile & ".xls", TargetFile & ".xls"
         End If
-        If fsFileExists(SourceFile & ".xlsx") Then
+        If FsFileExists(SourceFile & ".xlsx") Then
            DoTheCopy SourceFile & ".xlsx", TargetFile & ".xlsx"
         End If
-        If fsFileExists(SourceFile & ".xlsm") Then
+        If FsFileExists(SourceFile & ".xlsm") Then
            DoTheCopy SourceFile & ".xlsm", TargetFile & ".xlsm"
         End If
-        If fsFileExists(SourceFile & ".xlsb") Then
+        If FsFileExists(SourceFile & ".xlsb") Then
            DoTheCopy SourceFile & ".xlsb", TargetFile & ".xlsb"
         End If
     Next MWB
@@ -225,7 +225,7 @@ Public Sub DoRestore()
     Debug.Print "DB SourceFile: " & SourceFile
     Debug.Print "DB TargetFile: " & TargetFile
 
-    If Not fsFileExists(SourceFile) Then
+    If Not FsFileExists(SourceFile) Then
         MsgBox "Database file not found at: " & SourceFile, vbCritical
         Exit Sub
     End If
@@ -251,7 +251,7 @@ Public Sub DoRestore()
             TargetFile = Replace(TargetFile, ".xlsb", "") & ext  ' ensure correct extension
 
             Debug.Print "Checking: " & SourceFile
-            If fsFileExists(SourceFile) Then
+            If FsFileExists(SourceFile) Then
                 Debug.Print "Restoring: " & SourceFile & " --> " & TargetFile
                 DoTheCopy SourceFile, TargetFile
                 Exit For  ' found the correct version

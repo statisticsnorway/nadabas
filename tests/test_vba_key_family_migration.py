@@ -160,6 +160,37 @@ def test_apply_schema_keeps_recovery_table_and_has_reverse_order_rollback():
     assert '"No table was deleted.' in apply_schema
 
 
+def test_unknown_commit_outcome_stops_before_compensating_renames():
+    apply = procedure(MIGRATION, "Public Function ApplySchemaDraft", "End Function")
+    assert apply.index("CommitAttempted = True") < apply.index("DBCnn.CommitTrans")
+    failure = apply.split("ApplyFailed:", 1)[1]
+    assert failure.index("FailureMessage = err.Description") < failure.index(
+        "TryRollbackSchema(FailureMessage)"
+    )
+    uncertain = failure.split("ElseIf CommitAttempted Then", 1)[1].split("End If", 1)[0]
+    assert "Exit Function" in uncertain
+    assert "RenameTable" not in uncertain
+    assert "On Error" not in failure
+
+
+def test_failed_workbook_edit_only_restores_the_cells_it_touched():
+    apply = procedure(
+        MIGRATION, "Public Function ApplyActiveWorkbookMigration", "End Function"
+    )
+    assert apply.index(
+        "ChangedLinks.Add Array(k, DBLinksRange.Cells(k, 3).Formula)"
+    ) < (apply.index("DBLinksRange.Cells(k, 3).value = CStr(ProposalNames(i))"))
+    recovery = procedure(
+        MIGRATION, "Private Function RestoreWorkbookDBLinks", "End Function"
+    )
+    assert "For i = ChangedLinks.count To 1 Step -1" in recovery
+    assert "If Not RestoreOneLink" in recovery
+    assert "RestoreWorkbookDBLinks = False" in recovery
+    check = procedure(MIGRATION, "Private Function RestoreOneLink", "End Function")
+    assert "RestoreOneLink = (.Formula = previous(1))" in check
+    assert "Some DBLinks could not be restored" in apply
+
+
 def test_table_rename_supports_access_and_schema_qualified_sql_server():
     rename_table = procedure(
         DB_CREATE,

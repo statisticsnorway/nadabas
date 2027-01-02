@@ -731,7 +731,10 @@ Private Function CopyTable(sTable As String) As Boolean
     ' accept every source column. This prevents a partially copied table and
     ' reports schema drift independently of whether the source contains rows.
     '
-    If Not CopyCursorSchemasAreCompatible(sTable) Then GoTo CleanExit
+    If Not CopyCursorSchemasAreCompatible(sTable) Then
+        CloseCopyCursors
+        Exit Function
+    End If
 
     '
     ' Copy rows
@@ -766,17 +769,7 @@ Private Function CopyTable(sTable As String) As Boolean
     CopyTable = True
 
 CleanExit:
-
-    On Error Resume Next
-
-    Set CurrentDB = TargetDB
-    CloseCursor
-
-    Set CurrentDB = BaseDb
-    CloseGetCursor
-
-    Set CurrentDB = BaseDb
-
+    CloseCopyCursors
     Exit Function
 
 PutColumnError:
@@ -811,6 +804,14 @@ ErrorHandler:
 
 End Function
 
+Private Sub CloseCopyCursors()
+    On Error Resume Next
+    Set CurrentDB = TargetDB
+    CloseCursor
+    Set CurrentDB = BaseDb
+    CloseGetCursor
+End Sub
+
 Private Function CopyCursorSchemasAreCompatible(sTable As String) As Boolean
 
     Dim sourceFields As Object
@@ -832,14 +833,14 @@ Private Function CopyCursorSchemasAreCompatible(sTable As String) As Boolean
 
         If Not RecordsetHasField(targetFields, CStr(sourceField.name)) Then
 
-            If missingColumns <> "" Then missingColumns = missingColumns & ", "
+            If Len(missingColumns) <> 0 Then missingColumns = missingColumns & ", "
             missingColumns = missingColumns & sourceField.name
 
         End If
 
     Next sourceField
 
-    If missingColumns <> "" Then
+    If Len(missingColumns) <> 0 Then
 
         MsgBox "The SQL target table does not match the Access source table:" & vbCrLf & _
                sTable & vbCrLf & vbCrLf & _

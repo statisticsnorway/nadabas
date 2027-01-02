@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <DefineConstants>$(DefineConstants);NADABAS_NATIVE;NADABAS_DISCOVERY;NADABAS_COMPACT;NADABAS_EXCEL_UPDATES</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
+    <PackageReference Include="NetSparkleUpdater.Chaos.NaCl" Version="0.9.4" />
+    <Compile Include="../../src/Shared/Workbook*.cs;../../src/Shared/ReleaseKeys.cs;../../src/Shared/ReleaseTransport.cs;../../src/Shared/PackageVersion.cs" />
+    <Compile Include="../../src/Nadabas.NativeUpdate/PilotChannel.cs;../../src/Nadabas.NativeUpdate/NativeDeployment.cs" />
+    <Compile Include="../../src/Nadabas.ExcelStartup/FrameworkWorkbookUpdates.cs;../../src/Nadabas.ExcelStartup/FrameworkDownloadStatus.cs" />
+  </ItemGroup>
+</Project>

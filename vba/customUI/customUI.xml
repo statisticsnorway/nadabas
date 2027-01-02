@@ -76,37 +76,6 @@
                    image="info"
                    onAction="NADABAS.RibbonUI.CellInfoClick"
            />
- <!--           <button id="btnWho"
-                      label="Used Where"
-                      image="whouses"
-                      getEnabled="NADABAS.RibbonUI.mnuEnabledWho"
-                      onAction="NADABAS.RibbonUI.WhoClick"
-            />
-
-           <menu id="mnuLinks" size="normal"
-                 label="Links"
-                 image="icoLinks"
-                 getEnabled="NADABAS.RibbonUI.mnuEnabledLinks"
-            >
-
-              <button id="btnLinks"
-                      label="Links"
-                      image="icoLinks"
-                      onAction="NADABAS.RibbonUI.LinksClick"
-              />
-              <button id="btnWho"
-                      label="Used Where"
-                      image="whouses"
-                      onAction="NADABAS.RibbonUI.WhoClick"
-              />
-              <button id="btnMissLinks"
-                      label="Missing links"
-                      image="info"
-                      getEnabled="NADABAS.RibbonUI.EnabledMissing"
-                      onAction="NADABAS.RibbonUI.MissingClick"
-              />
-           </menu>
--->
     	</group>
 
 <!-- *******************************************************************-->
@@ -333,6 +302,9 @@
                  getEnabled="NADABAS.RibbonUI.EnabledmnuAdministration"
            >
 
+             <button id="btnConvertToxlsb"
+                     getLabel="NADABAS.RibbonUI.CommonGetLabel"
+                     onAction="NADABAS.RibbonUI.btnConvertToxlsbClick" />
              <button id="ShowWB"
                      getLabel="NADABAS.RibbonUI.CommonGetLabel"
                      onAction="NADABAS.RibbonUI.ShowWBClick"
@@ -358,20 +330,6 @@
                      getPressed="NADABAS.RibbonUI.VersionCheckState"
                      onAction="NADABAS.RibbonUI.VersionCheckClick"
              />
-<!--
-             <button id="btnAutoUpdateOn"
-                     label="Turn Autoupdate On"
-                     getVisible="NADABAS.RibbonUI.VisbibleAutoUpdateOn"
-                     onAction="NADABAS.RibbonUI.AutoUpdateOnClick"
-             />
-
-             <button id="btnAutoUpdateOff"
-                     label="Turn Autoupdate Off"
-                     getVisible="NADABAS.RibbonUI.VisbibleAutoUpdateOff"
-                     onAction="NADABAS.RibbonUI.AutoUpdateOffClick"
-             />
-
--->
 	     <button id="btnCopyToAccDB"
                       getLabel="NADABAS.RibbonUI.CommonGetLabel"
                       getVisible="NADABAS.RibbonUI.VisibleCopyToAccDB"

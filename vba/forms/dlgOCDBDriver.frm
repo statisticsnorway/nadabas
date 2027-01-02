@@ -40,9 +40,11 @@ Const HKEY_LOCAL_MACHINE = &H80000002
 Const HKEY_USERS = &H80000003
 Const HKEY_CURRENT_CONFIG = &H80000005
 
-Dim OutText, strComputer, objRegistry
-Dim num
-Dim ProgIdDict
+Dim OutText As String
+Dim strComputer As String
+Dim objRegistry As Object
+Dim num As Long
+Dim ProgIdDict As Object
 
 strComputer = "."
 Set objRegistry = GetObject("winmgmts:\\" & strComputer & "\root\default:StdRegProv")
@@ -60,8 +62,11 @@ Append objRegistry, HKEY_LOCAL_MACHINE, "HKEY_LOCAL_MACHINE", "SOFTWARE\Classes\
 End Sub
 Sub Append(ByVal objRegistry, ByVal HKEYConstant, ByVal HKEYConstantStr, ByVal KeyPrefixStr, ByVal ProgIdDict, ByRef num, ByRef OutText)
 
-    Dim key, arrKeys
-    Dim strKeyPath, strValue, uValue
+    Dim key As Variant
+    Dim arrKeys As Variant
+    Dim strKeyPath As String
+    Dim strValue As Variant
+    Dim uValue As Variant
 
     objRegistry.enumKey HKEYConstant, KeyPrefixStr, arrKeys
 

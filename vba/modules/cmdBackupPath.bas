@@ -5,7 +5,7 @@ Option Private Module
 Dim BackUpPath As clsBackUpPath
 
 Function JoinPath(basePath As String, subPath As String) As String
-    If Right(basePath, 1) <> "\" Then
+    If Right$(basePath, 1) <> "\" Then
         JoinPath = basePath & "\" & subPath
     Else
         JoinPath = basePath & subPath
@@ -29,19 +29,19 @@ Public Sub SetBackUpFolder()
     frmBackUpFolder.Initialize BackUpPath
     frmBackUpFolder.Show vbModal
 
-    If frmBackUpFolder.cancel = False Then
+    If Not frmBackUpFolder.cancel Then
         BaseFolder = DropBackSlash(frmBackUpFolder.txtFolder.Text)
         folderTemplate = frmBackUpFolder.txtTemplate.Text
 
         ' Validation: Must enter template
-        If folderTemplate = "" Then
+        If Len(folderTemplate) = 0 Then
             MsgBox GetMsg("M051"), vbExclamation  ' "Please enter template for folder"
             Exit Sub
         End If
 
         ' Validation: Prevent storing backup inside basepath
         If Len(BaseFolder) >= Len(getBasepath) Then
-            If getBasepath = Left(BaseFolder, Len(getBasepath)) Then
+            If getBasepath = Left$(BaseFolder, Len(getBasepath)) Then
                 MsgBox GetMsg("M050"), vbCritical  ' "Backuppath must not be within basepath"
                 Exit Sub
             End If

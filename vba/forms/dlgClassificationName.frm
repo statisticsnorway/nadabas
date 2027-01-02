@@ -24,7 +24,7 @@ Private Sub cmdCancel_Click()
 End Sub
 
 Private Sub cmdOK_Click()
-   If Trim(txtClassName) = "" Then
+   If Len(Trim$(txtClassName)) = 0 Then
        MsgBox GetMsg("M052"), vbOKOnly       'Please enter a classname
        Exit Sub
    End If

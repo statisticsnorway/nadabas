@@ -32,8 +32,25 @@ class SaveConflictTests(unittest.TestCase):
         start = self.save.index("If ConflictAnswer = vbNo Then")
         branch = self.save[start : self.save.index("End If", start)]
         self.assertIn("CancelSave = True", branch)
-        self.assertIn("GoTo quit", branch)
+        self.assertLess(branch.index("CloseCursor"), branch.index("Exit Function"))
         self.assertLess(start, self.save.index("ValueChanged = SaveAll"))
+
+    def test_aborted_save_never_reaches_success_markers(self):
+        put = self.save.split("Private Function PutDataFromRange(", 1)[1].split(
+            "End Function", 1
+        )[0]
+        self.assertIn("If Not CancelSave And SaveStats.CellsPut > 0 Then", put)
+        self.assertIn("PutDataFromRange = Not CancelSave", put)
+        self.assertIn("If Not PutDataFromRange(awb) Then Exit Sub", self.save)
+        for name in ("DoSaveDataForLoadAndSave", "DoSaveData_FromBatch"):
+            body = self.save.split(f"Public Sub {name}(", 1)[1].split("End Sub", 1)[0]
+            self.assertLess(
+                body.index("If Not PutDataFromRange"), body.index("err.Raise")
+            )
+            self.assertLess(body.index("err.Raise"), body.index("MarkNotDirty"))
+        self.assertNotIn("TryCursorUpdate", self.save)
+        self.assertIn("PutColumnStrict scanres.ValuesField", self.save)
+        self.assertIn("FinishSaveCursor", self.save)
 
     def test_new_standalone_save_resets_answer_but_read_only_test_does_not(self):
         self.assertIn(

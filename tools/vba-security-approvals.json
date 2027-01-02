@@ -11,6 +11,12 @@
       "rule_id": "file-delete",
       "line_regex": "^\\s*Kill\\s+candidatePath\\s*$",
       "reason": "The private installer helper rejects paths outside Application.UserLibraryPath and accepts only direct-child NADABAS XLAM filenames before deleting an obsolete add-in."
+    },
+    {
+      "path": "vba/classes/clsImportMaster.cls",
+      "rule_id": "file-delete",
+      "line_regex": "^\\s*Kill ownedPath\\s*$",
+      "reason": "After a verified workbook replacement, remove only the operation's temporary files in the master workbook directory. The master itself is excluded and recovery files are retained after replacement failure."
     }
   ]
 }

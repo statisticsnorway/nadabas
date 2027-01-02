@@ -30,7 +30,7 @@ End Sub
 
 
 
-Public Sub testNadabasVersion()
+Public Sub TestNadabasVersion()
 
 
 Dim DBVersion As String
@@ -38,8 +38,8 @@ Dim DBVersion As String
 
 
 
+    If NadabasIsSleeping Then Exit Sub
     OpenDb
-    If NadabasIsSleeping Then GoTo quit
     If Not DBTableExists("NADABASVersion") Then
        SaveNadabasVersion False
     End If
@@ -50,7 +50,7 @@ Dim DBVersion As String
     End If
 
     CloseDB
-    If DBVersion = "" Then GoTo quit
+    If Len(DBVersion) = 0 Then Exit Sub
     If Not Usersettings.NoVersionControl Then
         If DBVersion > dlgAbout.VersionNumber Then
                   Load dlgVersion
@@ -71,7 +71,6 @@ Dim DBVersion As String
       If DBVersion < "5.06.001" Then TestRepair56
       If DBVersion < "5.08.001" Then TestRepair58
    End If
-quit:
 
 End Sub
 

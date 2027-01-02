@@ -10,7 +10,7 @@ Dim x As Long
 '
    IsInteger = False
     For x = 1 To Len(textval)
-        s = Mid(textval, x, 1)
+        s = Mid$(textval, x, 1)
         If Not (s >= "0" And s <= "9") Then
           Exit Function
         End If
@@ -25,13 +25,13 @@ Dim s As String
 
     TestValidname = False
     For x = 1 To Len(name)
-        s = Mid(name, x, 1)
+        s = Mid$(name, x, 1)
         If Not ((s >= "A" And s <= "Z") Or (s >= "a" And s <= "z") Or (s >= "0" And s <= "9") Or s = "_") Then
           MsgBox NLabel & "must only contain A-Z and a-z and _", vbCritical
           Exit Function
         End If
     Next x
-    s = UCase(name)
+    s = UCase$(name)
     If s = "VALUE" Or s = "FORMULA" Or s = "COMMENT" Or s = "USERNAME" Or s = "EXCELFILE" Or s = "TIMESTAMP" Or s = "DATAAREA" Then
        MsgBox name & " is a reserved word that can not be used as dimension name", vbCritical
        Exit Function

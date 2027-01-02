@@ -9,7 +9,7 @@ Option Private Module
 '*      Be aware that these functions must be explicitly triggered when the workbook is       *
 '*      being opened from within another workbook.                                           *
 '*                                                                                            *
-'*      This script implements auto_open/auto_close for NADABAS.xlsm.                        *
+'*      This script implements Auto_Open/Auto_Close for NADABAS.xlsm.                        *
 '*                                                                                            *
 '**********************************************************************************************
 
@@ -18,12 +18,12 @@ Global isTrueAddin As Boolean          ' Indicates if this is a true Excel Add-I
 Global AppEve As AppEvents             ' Used to follow application-level events
 
 '---------------------------------------------------------------------------------------------
-' Procedure: auto_open
+' Procedure: Auto_Open
 ' Description: This macro is triggered automatically when the workbook is opened.
 '              It initializes language settings, disables the Add-In mode (if necessary),
 '              and sets up application-level events for NADABAS.
 '---------------------------------------------------------------------------------------------
-Public Sub auto_open()
+Public Sub Auto_Open()
 
     Dim lancode As Integer             ' Variable to hold the language code
 
@@ -36,13 +36,13 @@ Public Sub auto_open()
     Globals.NADABASINADDINMODE = True  ' Indicates whether the workbook is in Add-In mode
 
     ' Step 3: Check if the workbook is NADABAS and not in Add-In mode
-    If Mid(ThisWorkbook.name, 1, 7) = "NADABAS" And ThisWorkbook.IsAddin = False Then
+    If Mid$(ThisWorkbook.name, 1, 7) = "NADABAS" And Not ThisWorkbook.IsAddin Then
         Globals.NADABASISNOTADDIN = True
         Globals.NADABASINADDINMODE = False
 
         ' Disable the NADABAS Add-In if it's currently installed
         On Error Resume Next
-        If AddIns("Nadabas").Installed = True Then
+        If AddIns("Nadabas").Installed Then
             AddIns("Nadabas").Installed = False
             MsgBox GetMsg("M003"), vbInformation ' Message: Nadabas Add-In has been turned off
         End If
@@ -101,11 +101,11 @@ Public Sub auto_open()
 End Sub
 
 '---------------------------------------------------------------------------------------------
-' Procedure: auto_close
+' Procedure: Auto_Close
 ' Description: This macro is triggered automatically when the workbook is closed.
 '              Currently, it contains no additional logic.
 '---------------------------------------------------------------------------------------------
-Public Sub auto_close()
+Public Sub Auto_Close()
     ' Cancel a pending check so Excel cannot try to call a closed add-in.
     InterfaceVersionUpdate.CancelScheduledVersionCheck
 End Sub

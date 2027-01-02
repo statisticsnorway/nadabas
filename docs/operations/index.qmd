@@ -2,14 +2,53 @@
 title: Operations and administration
 ---
 
-::: {.callout-important title="Release baseline"}
-The repository source targets [NADABAS 6.02.005](release-6.02.005.qmd).
-The signed `.xlam` and
-`.xlsm` files remain release artifacts; they are not committed as editable
-source files.
-:::
+For public downloads, use the [latest stable NADABAS release](https://github.com/statisticsnorway/nadabas/releases/latest).
+If your organization provides the signed **NADABAS for Excel** installer,
+follow the steps below. Use one installation method on each PC.
 
-## Installation package
+## Install and update NADABAS for Excel
+
+1. Use desktop Excel 2016 or later on Windows with .NET Framework 4.8.
+   Save your work and close all Excel windows.
+2. [Verify the installer](#verify-official-release-files) and run Setup with
+   your normal Windows account. Contact IT if Windows or Office blocks it.
+3. Open Excel and check the installed version under **NADABAS > About**.
+
+Excel loads the add-in directly. A separate updater checks after interactive
+Setup and at Windows sign-in, at most once every six hours when enabled.
+To check immediately, choose **Check for updates** in the **Administration**
+group of the **NADABAS** tab.
+
+- Choose **OK** to accept a verified update. Save your work, close all Excel
+  windows normally and wait for confirmation. Reopen Excel and check **About**.
+- Choose **Skip update** to skip that version. You can request it again with
+  **Check for updates**. Close the prompt to decide later.
+- To restore a previous version, close Excel and use **Start > NADABAS >
+  Restore NADABAS**. This works offline and pauses further updates. It does
+  not restore your workbooks or database. To resume, select **Check for
+  updates** and confirm when prompted.
+
+Setup 6.2.19.2 receives stable releases by default. Only testers should opt
+into preview releases through **Start > NADABAS > Update channel**.
+Switching back leaves the current workbook installed until a newer stable
+release is available.
+
+For network and policy requirements, see [Deploy NADABAS updates on Windows](update-deployment.qmd).
+
+## Verify official release files
+
+For a Windows Setup supplied by the project or your coordinator, inspect its
+**Digital Signatures** in File Explorer. Check that Windows reports a valid
+signature and that the verified signer matches the approved publisher for the
+release. An organisation can confirm the expected publisher through its IT
+team. See the [release verification decision](../decisions/0003-verifiable-releases.qmd).
+
+The updater verifies the signed release record and the exact workbook bytes
+before installation. The signed Windows catalog provides publisher evidence
+on PCs without an Office signature provider. Let the updater apply these files.
+Keep the installed version if verification fails and contact your IT team.
+
+## Legacy VBA installation package
 
 Release 6.02.005 is distributed as a ZIP archive containing two signed Office
 files:
@@ -29,8 +68,9 @@ disable the known NADABAS startup loaders before enabling `NADABAS.xlam`.
 The loader files remain in their original folder. Close and reopen Excel
 after the transition and verify that only one NADABAS ribbon appears.
 
-## Automatic version check
+## Legacy VBA automatic version check
 
+The following describes the notification-only VBA check in release 6.02.005.
 `InterfaceVersionUpdate` schedules a check five seconds after NADABAS starts.
 The check is enabled by default and runs at most once every seven days. It sends
 a synchronous, read-only HTTPS `GET` request to GitHub's latest-release API and
@@ -39,9 +79,9 @@ this release. `Application.OnTime` delays the request until startup has
 completed; it does not make the HTTP request a background operation.
 
 If a newer version exists, NADABAS displays a translated Yes/No message with
-the installed and published versions. Selecting Yes opens the familiar
-<https://nadabas.net/nadabas/documents-and-downloads> page. NADABAS never
-downloads, replaces, or installs a file automatically. Network failures, proxy
+the installed and published versions. Selecting Yes opens the legacy
+NADABAS website address at <https://nadabas.net/nadabas/documents-and-downloads>.
+This VBA check only reports version availability. Network failures, proxy
 restrictions, malformed responses, and current versions are silent during the
 automatic check.
 
@@ -61,10 +101,11 @@ updates the local mirror.
 
 ### Publishing the version that NADABAS sees
 
-Publish a non-draft, non-prerelease GitHub release in
-`statisticsnorway/nadabas`. Its tag must contain the same numeric value as
-`InterfaceVersionUpdate.CURRENT_VERSION`, for example `v6.02.005`. A Git tag
-without a published GitHub release is not returned by the latest-release API.
+Publish approved stable releases as **Latest** in `statisticsnorway/nadabas`
+so users and the legacy VBA version check can find them. The tag must contain
+the same numeric value as `InterfaceVersionUpdate.CURRENT_VERSION`, for example
+`v6.02.005`. Managed workbook updates use separate release tags and
+leave Latest pointing to the stable release.
 
 When a pull request from a branch whose name starts with `release_` is merged
 into `main`, the release workflow creates a draft release for the version in
@@ -72,11 +113,13 @@ into `main`, the release workflow creates a draft release for the version in
 merged commit, but it does not build, attach, sign, or publish release files.
 
 Attach only reviewed and signed release artifacts. The GitHub release supplies
-the public version number, while the user-facing download link remains on
-nadabas.net. A maintainer must update and test `CURRENT_VERSION` for every new
-release; do not add a test-only latest-version override to production source.
+the public version number used by the VBA check. A maintainer must update and
+test `CURRENT_VERSION` for every new release. Keep the legacy version check
+on GitHub's latest-release API.
 
-## A downloaded add-in is blocked by Windows
+[]{#a-downloaded-add-in-is-blocked-by-windows}
+
+## A downloaded add-in from the legacy package is blocked by Windows
 
 If installation ends with run-time error 53 after a download, close Excel and
 locate the extracted `NADABAS.xlam` file. Right-click the file, select
